@@ -188,8 +188,7 @@ public sealed class VirtualizingCanvas : VirtualizingPanel, IScrollInfo
             NormalizeDimension(ItemHeight));
         for (var childIndex = 0; childIndex < InternalChildren.Count; childIndex++)
         {
-            var itemIndex = generator.IndexFromGeneratorPosition(
-                new GeneratorPosition(childIndex, 0));
+            var itemIndex = IndexOfContainer(generator, InternalChildren[childIndex]);
             if (itemIndex < 0
                 || itemIndex >= owner.Items.Count
                 || owner.Items[itemIndex] is not IVirtualizingCanvasItem item)
@@ -308,30 +307,56 @@ public sealed class VirtualizingCanvas : VirtualizingPanel, IScrollInfo
     {
         var generator = ItemContainerGenerator;
         var position = generator.GeneratorPositionFromIndex(itemIndex);
-        var childIndex = position.Offset == 0 ? position.Index : position.Index + 1;
         using (generator.StartAt(position, GeneratorDirection.Forward, allowStartAtRealizedItem: true))
         {
-            if (generator.GenerateNext(out var newlyRealized) is not UIElement child)
+            if (generator.GenerateNext(out _) is not UIElement child)
             {
                 return null;
             }
 
-            if (newlyRealized)
+            // 回收模式(VirtualizationMode.Recycling)下 GenerateNext 会返回“已生成但不在
+            // 面板子级里”的容器。只按 newlyRealized 挂载子级会让这些容器被永久丢弃，
+            // 滚动几次后面板变空、只留下残影；而这类复用容器也必须重新准备内容，
+            // 否则会显示上一轮的位置/条目。
+            if (!InternalChildren.Contains(child))
             {
-                if (childIndex >= InternalChildren.Count)
+                var insertIndex = FindInsertIndex(itemIndex);
+                if (insertIndex >= InternalChildren.Count)
                 {
                     AddInternalChild(child);
                 }
                 else
                 {
-                    InsertInternalChild(childIndex, child);
+                    InsertInternalChild(insertIndex, child);
                 }
-
-                generator.PrepareItemContainer(child);
             }
+
+            generator.PrepareItemContainer(child);
 
             return child;
         }
+    }
+
+    private int FindInsertIndex(int itemIndex)
+    {
+        var generator = ItemContainerGenerator;
+        for (var childIndex = 0; childIndex < InternalChildren.Count; childIndex++)
+        {
+            var existing = IndexOfContainer(generator, InternalChildren[childIndex]);
+            if (existing < 0 || existing > itemIndex)
+            {
+                return childIndex;
+            }
+        }
+
+        return InternalChildren.Count;
+    }
+
+    private static int IndexOfContainer(IItemContainerGenerator generator, UIElement child)
+    {
+        return generator is ItemContainerGenerator concrete
+            ? concrete.IndexFromContainer(child)
+            : -1;
     }
 
     private void RemoveInvisibleContainers(IReadOnlySet<int> visibleIndices)
@@ -339,13 +364,15 @@ public sealed class VirtualizingCanvas : VirtualizingPanel, IScrollInfo
         var generator = ItemContainerGenerator;
         for (var childIndex = InternalChildren.Count - 1; childIndex >= 0; childIndex--)
         {
-            var position = new GeneratorPosition(childIndex, 0);
-            var itemIndex = generator.IndexFromGeneratorPosition(position);
-            if (visibleIndices.Contains(itemIndex))
+            var itemIndex = IndexOfContainer(generator, InternalChildren[childIndex]);
+            if (itemIndex >= 0 && visibleIndices.Contains(itemIndex))
             {
                 continue;
             }
 
+            var position = itemIndex >= 0
+                ? generator.GeneratorPositionFromIndex(itemIndex)
+                : new GeneratorPosition(childIndex, 0);
             if (generator is IRecyclingItemContainerGenerator recyclingGenerator)
             {
                 recyclingGenerator.Recycle(position, 1);

@@ -107,6 +107,105 @@ public sealed class PerformanceVirtualizationTests
         Assert.InRange(realizedCount, 1, 10);
     }
 
+    [Fact]
+    public void VirtualizingCanvas_KeepsRealizedContainersAndContentAlignedWhileScrolling()
+    {
+        Exception? threadException = null;
+        var mismatches = new List<string>();
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                const double slotWidth = 40;
+                const double slotHeight = 40;
+                const int itemCount = 100;
+                var panelFactory = new FrameworkElementFactory(typeof(VirtualizingCanvas));
+                panelFactory.SetValue(VirtualizingCanvas.ItemWidthProperty, slotWidth);
+                panelFactory.SetValue(VirtualizingCanvas.ItemHeightProperty, slotHeight);
+                panelFactory.SetValue(VirtualizingCanvas.ContentWidthProperty, slotWidth);
+                panelFactory.SetValue(
+                    VirtualizingCanvas.ContentHeightProperty,
+                    slotHeight * itemCount);
+                var items = Enumerable.Range(0, itemCount)
+                    .Select(index => new TestCanvasItem(0, index * slotHeight))
+                    .ToList();
+                var listBox = new ListBox
+                {
+                    Width = slotWidth,
+                    Height = slotHeight * 5,
+                    ItemsPanel = new ItemsPanelTemplate(panelFactory),
+                    ItemsSource = items
+                };
+                listBox.SetValue(ScrollViewer.CanContentScrollProperty, true);
+                listBox.SetValue(VirtualizingPanel.IsVirtualizingProperty, true);
+                listBox.SetValue(
+                    VirtualizingPanel.VirtualizationModeProperty,
+                    VirtualizationMode.Recycling);
+                var window = new Window
+                {
+                    Width = slotWidth,
+                    Height = slotHeight * 5,
+                    Left = -10000,
+                    Top = -10000,
+                    ShowInTaskbar = false,
+                    WindowStyle = WindowStyle.None,
+                    Content = listBox
+                };
+                window.Show();
+                listBox.UpdateLayout();
+
+                var panel = FindVisualChild<VirtualizingCanvas>(listBox);
+                var scrollViewer = FindVisualChild<ScrollViewer>(listBox);
+                Assert.NotNull(panel);
+                Assert.NotNull(scrollViewer);
+
+                for (var step = 0; step <= 10; step++)
+                {
+                    scrollViewer.ScrollToVerticalOffset(step * slotHeight * 4);
+                    listBox.UpdateLayout();
+
+                    var childCount = VisualTreeHelper.GetChildrenCount(panel);
+                    if (childCount < 5)
+                    {
+                        mismatches.Add($"step {step}: realized only {childCount} containers");
+                        continue;
+                    }
+
+                    for (var childIndex = 0; childIndex < childCount; childIndex++)
+                    {
+                        if (panel.Children[childIndex] is not FrameworkElement container)
+                        {
+                            mismatches.Add($"step {step}: child {childIndex} is not a FrameworkElement");
+                            continue;
+                        }
+
+                        var item = container.DataContext as TestCanvasItem;
+                        var top = container.TranslatePoint(new Point(0, 0), panel).Y
+                            + panel.VerticalOffset;
+                        if (item is null || Math.Abs(item.VirtualizationTop - top) > 0.5)
+                        {
+                            mismatches.Add(
+                                $"step {step}: container {childIndex} at {top} shows "
+                                + $"item at {item?.VirtualizationTop.ToString() ?? "<null>"}");
+                        }
+                    }
+                }
+
+                window.Close();
+            }
+            catch (Exception exception)
+            {
+                threadException = exception;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(threadException);
+        Assert.Empty(mismatches);
+    }
+
     [Theory]
     [InlineData(80, 5, 50, 150, 5, 29)]
     [InlineData(4, 3, 50, 500, 0, 3)]

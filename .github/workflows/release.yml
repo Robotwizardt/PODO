@@ -114,6 +114,7 @@ jobs:
             -p:PublishReadyToRun=true `
             -p:DebugType=none `
             -p:DebugSymbols=false `
+            -p:PublishDocumentationFiles=false `
             -p:Version=$env:VERSION `
             --output $publishDir
 
@@ -205,6 +206,16 @@ jobs:
           }
 
           Write-Host "Using ISCC: $isccPath"
+          $innoLangDir = Join-Path (Split-Path -Parent $isccPath) 'Languages'
+          $zhIslPath = Join-Path $innoLangDir 'ChineseSimplified.isl'
+          if (-not (Test-Path -LiteralPath $zhIslPath)) {
+            Write-Host "Downloading official ChineseSimplified.isl to $zhIslPath..."
+            New-Item -ItemType Directory -Path $innoLangDir -Force | Out-Null
+            $islUrl = 'https://raw.githubusercontent.com/jrsoftware/issrc/6ef32198ef1f7b7b375cd4b6b90896c2a58eb4c2/Files/Languages/ChineseSimplified.isl'
+            $islContent = (Invoke-WebRequest -Uri $islUrl -UseBasicParsing).Content
+            [System.IO.File]::WriteAllText($zhIslPath, $islContent, [System.Text.UTF8Encoding]::new($true))
+          }
+
           & $isccPath "/DMyAppVersion=$env:VERSION" "/DPublishDir=$publishDir" (Join-Path $PWD 'installer\WitchDrawer.iss')
           if ($LASTEXITCODE -ne 0) {
             throw "ISCC failed with exit code $LASTEXITCODE."

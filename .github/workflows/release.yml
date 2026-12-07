@@ -189,16 +189,17 @@ jobs:
           $installerPath = Join-Path $PWD "publish\$installerName"
           $shaPath = "$installerPath.sha256"
 
-          $isccCommand = Get-Command iscc.exe -ErrorAction SilentlyContinue
-          if ($isccCommand) {
-            $isccPath = $isccCommand.Source
-          } else {
-            $knownPaths = @(
-              (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
-              (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
-              (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
-            )
-            $isccPath = $knownPaths | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          $knownPaths = @(
+            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+          )
+          $isccPath = $knownPaths | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $isccPath) {
+            $isccCommand = Get-Command iscc.exe -ErrorAction SilentlyContinue
+            if ($isccCommand) {
+              $isccPath = $isccCommand.Source
+            }
           }
 
           if (-not $isccPath) {

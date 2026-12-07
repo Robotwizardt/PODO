@@ -117,15 +117,31 @@ jobs:
             -p:Version=$env:VERSION `
             --output $publishDir
 
-          foreach ($requiredFile in @('PODO.exe', 'papertodo_lmdb.dll')) {
-            $path = Join-Path $publishDir $requiredFile
-            if (-not (Test-Path -LiteralPath $path)) {
-              throw "Publish output is missing required file: $path"
-            }
-          }
-
           Write-Host 'Published files:'
           Get-ChildItem -LiteralPath $publishDir -Recurse | ForEach-Object { Write-Host "  $($_.FullName)" }
+
+          $exePath = Join-Path $publishDir 'PODO.exe'
+          if (-not (Test-Path -LiteralPath $exePath)) {
+            throw "Publish output is missing required file: $exePath"
+          }
+
+          $lmdbPath = Join-Path $publishDir 'papertodo_lmdb.dll'
+          if (Test-Path -LiteralPath $lmdbPath) {
+            Write-Host "Verified standalone native library: $lmdbPath"
+          } else {
+            $nestedLmdb = Get-ChildItem -LiteralPath $publishDir -Recurse -Filter 'papertodo_lmdb.dll' -ErrorAction SilentlyContinue
+            if ($nestedLmdb) {
+              throw "papertodo_lmdb.dll was published to a nested path ($($nestedLmdb[0].FullName)) instead of alongside PODO.exe."
+            }
+
+            $exeBytes = [System.IO.File]::ReadAllBytes($exePath)
+            $exeText = [System.Text.Encoding]::ASCII.GetString($exeBytes)
+            $lmdbMatches = [regex]::Matches($exeText, '[\w\\/\.-]*papertodo_lmdb\.dll') | ForEach-Object { $_.Value } | Sort-Object -Unique
+            if (-not $lmdbMatches) {
+              throw "papertodo_lmdb.dll was neither published alongside PODO.exe nor embedded in the single-file bundle."
+            }
+            Write-Host "Verified papertodo_lmdb.dll embedded in PODO.exe single-file bundle: $($lmdbMatches -join ', ')"
+          }
 
       - name: Create portable zip and SHA-256
         shell: pwsh

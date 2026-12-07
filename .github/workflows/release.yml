@@ -1,0 +1,260 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.3.0; leave empty to use Directory.Build.props)'
+        required: false
+        type: string
+      prerelease:
+        description: 'Mark GitHub Release as prerelease'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Resolve and validate version
+        id: meta
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [xml]$props = Get-Content -LiteralPath 'Directory.Build.props' -Raw
+          $projectVersion = ([string]$props.Project.PropertyGroup.Version).Trim()
+          if ([string]::IsNullOrWhiteSpace($projectVersion)) {
+            throw 'Directory.Build.props is missing <Version>.'
+          }
+
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+            $version = $tag -replace '^[vV]', ''
+            if ($version -ne $projectVersion) {
+              throw "Tag '$tag' (version '$version') does not match Directory.Build.props Version '$projectVersion'."
+            }
+            $isPrerelease = ($version -match '-').ToString().ToLowerInvariant()
+          } else {
+            $version = if ([string]::IsNullOrWhiteSpace($env:INPUT_VERSION)) { $projectVersion } else { $env:INPUT_VERSION.Trim() -replace '^[vV]', '' }
+            if ($version -ne $projectVersion) {
+              throw "Requested version '$version' does not match Directory.Build.props Version '$projectVersion'."
+            }
+            $tag = "v$version"
+            $isPrerelease = if ($env:INPUT_PRERELEASE -eq 'true') { 'true' } else { 'false' }
+          }
+
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') {
+            throw "Version '$version' must be a numeric semantic version (e.g. 1.3.0)."
+          }
+
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved release version=$version tag=$tag prerelease=$isPrerelease"
+
+      - name: Restore solution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet restore WitchDrawer.sln --configfile NuGet.Config
+
+      - name: Build solution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet build WitchDrawer.sln --configuration Release --no-restore
+
+      - name: Run core and packaging tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet test tests/WitchDrawer.Core.Tests/WitchDrawer.Core.Tests.csproj --configuration Release --no-build
+          dotnet test tests/WitchDrawer.App.Tests/WitchDrawer.App.Tests.csproj --configuration Release --no-build --filter "FullyQualifiedName~StartupConfigurationTests|FullyQualifiedName~StartupScriptTests"
+
+      - name: Publish PODO (win-x64 self-contained)
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $publishDir = Join-Path $PWD "publish\v$env:VERSION"
+          if (Test-Path -LiteralPath $publishDir) {
+            Remove-Item -LiteralPath $publishDir -Recurse -Force
+          }
+
+          dotnet publish src/WitchDrawer.App/WitchDrawer.App.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:PublishReadyToRun=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -p:Version=$env:VERSION `
+            --output $publishDir
+
+          foreach ($requiredFile in @('PODO.exe', 'papertodo_lmdb.dll')) {
+            $path = Join-Path $publishDir $requiredFile
+            if (-not (Test-Path -LiteralPath $path)) {
+              throw "Publish output is missing required file: $path"
+            }
+          }
+
+          Write-Host 'Published files:'
+          Get-ChildItem -LiteralPath $publishDir -Recurse | ForEach-Object { Write-Host "  $($_.FullName)" }
+
+      - name: Create portable zip and SHA-256
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+          $publishDir = Join-Path $PWD "publish\v$env:VERSION"
+          $zipName = "PODO-v$env:VERSION-win-x64.zip"
+          $zipPath = Join-Path $PWD "publish\$zipName"
+          $shaPath = "$zipPath.sha256"
+
+          if (Test-Path -LiteralPath $zipPath) {
+            Remove-Item -LiteralPath $zipPath -Force
+          }
+
+          Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $zipPath -CompressionLevel Optimal
+
+          # Verify PODO.exe is at the archive root as expected by UpdateService.
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $hasRootExe = $archive.Entries | Where-Object { $_.FullName -eq 'PODO.exe' }
+            if (-not $hasRootExe) {
+              throw "Portable archive '$zipName' does not contain PODO.exe at its root."
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
+          $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText($shaPath, "$hash  $zipName`n", [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Created $zipName ($hash)"
+
+      - name: Build Inno Setup installer and SHA-256
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $publishDir = Join-Path $PWD "publish\v$env:VERSION"
+          $installerName = "PODO-Setup-v$env:VERSION-x64.exe"
+          $installerPath = Join-Path $PWD "publish\$installerName"
+          $shaPath = "$installerPath.sha256"
+
+          $isccCommand = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if ($isccCommand) {
+            $isccPath = $isccCommand.Source
+          } else {
+            $knownPaths = @(
+              (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+              (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
+              (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+            )
+            $isccPath = $knownPaths | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          }
+
+          if (-not $isccPath) {
+            throw 'Inno Setup 6 (ISCC.exe) was not found on the runner.'
+          }
+
+          Write-Host "Using ISCC: $isccPath"
+          & $isccPath "/DMyAppVersion=$env:VERSION" "/DPublishDir=$publishDir" (Join-Path $PWD 'installer\WitchDrawer.iss')
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC failed with exit code $LASTEXITCODE."
+          }
+
+          if (-not (Test-Path -LiteralPath $installerPath)) {
+            throw "Expected installer was not produced: $installerPath"
+          }
+
+          $hash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText($shaPath, "$hash  $installerName`n", [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Created $installerName ($hash)"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PODO-v${{ steps.meta.outputs.version }}-win-x64
+          path: |
+            publish/PODO-Setup-v${{ steps.meta.outputs.version }}-x64.exe
+            publish/PODO-Setup-v${{ steps.meta.outputs.version }}-x64.exe.sha256
+            publish/PODO-v${{ steps.meta.outputs.version }}-win-x64.zip
+            publish/PODO-v${{ steps.meta.outputs.version }}-win-x64.zip.sha256
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $assets = @(
+            "publish/PODO-Setup-v$env:VERSION-x64.exe",
+            "publish/PODO-Setup-v$env:VERSION-x64.exe.sha256",
+            "publish/PODO-v$env:VERSION-win-x64.zip",
+            "publish/PODO-v$env:VERSION-win-x64.zip.sha256"
+          )
+
+          $releaseExists = $false
+          & gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            $releaseExists = $true
+          }
+
+          if ($releaseExists) {
+            Write-Host "Release $env:TAG already exists; uploading assets with --clobber..."
+            & gh release upload $env:TAG @assets --clobber
+            if ($LASTEXITCODE -ne 0) {
+              throw "gh release upload failed with exit code $LASTEXITCODE."
+            }
+          } else {
+            $createArgs = @(
+              'release', 'create', $env:TAG
+            ) + $assets + @(
+              '--title', "PODO $env:TAG",
+              '--generate-notes',
+              '--target', $env:GITHUB_SHA
+            )
+            if ($env:PRERELEASE -eq 'true') {
+              $createArgs += '--prerelease'
+            }
+            Write-Host "Creating Release $env:TAG..."
+            & gh @createArgs
+            if ($LASTEXITCODE -ne 0) {
+              throw "gh release create failed with exit code $LASTEXITCODE."
+            }
+          }

@@ -289,7 +289,6 @@
         </Style>
 
         <!-- Project selectors keep their compact geometry and name projection. -->
-        <Style x:Key="ProjectCompactComboBoxItemStyle" TargetType="ComboBoxItem" BasedOn="{StaticResource AppComboBoxItemStyle}" />
         <Style x:Key="ProjectCompactComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource AppComboBoxStyle}">
             <Setter Property="Height" Value="28" />
             <Setter Property="MinHeight" Value="28" />

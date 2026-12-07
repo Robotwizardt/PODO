@@ -52,11 +52,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- PODO owns process startup and lifetime; PaperTodo's standalone App is not used. -->
-    <Compile Remove="PaperTodo\App.xaml.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!-- PaperTodo's ResourceManager uses its original assembly resource names. -->
     <EmbeddedResource Update="PaperTodo\Resources\Strings.resx">
       <LogicalName>PaperTodo.Resources.Strings.resources</LogicalName>

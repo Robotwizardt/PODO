@@ -20,8 +20,4 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Threading" />
   </ItemGroup>
-
-  <ItemGroup>
-    <None Include="Diagrams\TaskbarIcon Overview.cd" />
-  </ItemGroup>
 </Project>

@@ -36,6 +36,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly DataStorageMigrationService _dataStorageMigrationService;
     private readonly IDesktopPaperService? _paperTodoHost;
     private readonly FileDialogAccessSettingsStore? _fileDialogAccessSettings;
+    private readonly SystemMonitorWidgetStateStore _systemMonitorWidgetStateStore;
     private readonly Func<DrawerItemViewModel, bool> _confirmItemDeletion;
     private BoxViewModel? _selectedBox;
     private CancellationTokenSource? _itemsLoadCts;
@@ -56,6 +57,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _launchOnStartup;
     private bool _isFileDialogAccessEnabled = true;
     private int _fileDialogAccessBlacklistCount;
+    private bool _isSystemMonitorVisible;
     private bool _areDesktopIconsHidden;
     private string _updateStatusText = string.Empty;
     private bool _isCheckingUpdate;
@@ -92,6 +94,11 @@ public sealed class MainViewModel : ObservableObject
         _dataStorageMigrationService = dataStorageMigrationService;
         _paperTodoHost = paperTodoHost;
         _fileDialogAccessSettings = fileDialogAccessSettings;
+        _systemMonitorWidgetStateStore = new SystemMonitorWidgetStateStore(drawerService);
+        _systemMonitorWidgetStateStore.StateChanged += (_, state) =>
+        {
+            IsSystemMonitorVisible = state.IsVisible;
+        };
         _confirmItemDeletion = confirmItemDeletion ?? (_ => true);
         if (_fileDialogAccessSettings is not null)
         {
@@ -157,6 +164,7 @@ public sealed class MainViewModel : ObservableObject
         ToggleFileDialogAccessCommand = new AsyncRelayCommand(ToggleFileDialogAccessAsync);
         ClearFileDialogAccessBlacklistCommand = new AsyncRelayCommand(
             ClearFileDialogAccessBlacklistAsync);
+        ToggleSystemMonitorCommand = new AsyncRelayCommand(ToggleSystemMonitorAsync);
         ToggleDesktopIconsCommand = new AsyncRelayCommand(ToggleDesktopIconsAsync);
         CheckForUpdateCommand = new AsyncRelayCommand(CheckForUpdateAsync);
         ShowDashboardCommand = new RelayCommand(() =>
@@ -274,6 +282,8 @@ public sealed class MainViewModel : ObservableObject
     public IAsyncRelayCommand ToggleFileDialogAccessCommand { get; }
 
     public IAsyncRelayCommand ClearFileDialogAccessBlacklistCommand { get; }
+
+    public IAsyncRelayCommand ToggleSystemMonitorCommand { get; }
 
     public IAsyncRelayCommand ToggleDesktopIconsCommand { get; }
 
@@ -526,6 +536,16 @@ public sealed class MainViewModel : ObservableObject
         ? "没有已屏蔽的应用"
         : $"已屏蔽 {FileDialogAccessBlacklistCount} 个应用";
 
+    public event EventHandler<bool>? SystemMonitorVisibilityRequested;
+
+    internal SystemMonitorWidgetStateStore SystemMonitorWidgetStateStore => _systemMonitorWidgetStateStore;
+
+    public bool IsSystemMonitorVisible
+    {
+        get => _isSystemMonitorVisible;
+        private set => SetProperty(ref _isSystemMonitorVisible, value);
+    }
+
     public bool AreDesktopIconsHidden
     {
         get => _areDesktopIconsHidden;
@@ -611,6 +631,8 @@ public sealed class MainViewModel : ObservableObject
                 IsFileDialogAccessEnabled = accessSettings.IsEnabled;
                 FileDialogAccessBlacklistCount = accessSettings.BlacklistedApplications.Length;
             }
+            var monitorState = await _systemMonitorWidgetStateStore.LoadAsync();
+            IsSystemMonitorVisible = monitorState.IsVisible;
             AreDesktopIconsHidden = DesktopIconVisibility.IsHidden();
             await RestoreCrystalBoxTransparencyAsync();
 
@@ -1677,6 +1699,25 @@ public sealed class MainViewModel : ObservableObject
         {
             _logger.Error(exception, "Failed to clear file dialog access blacklist.");
             StatusText = "无法清空应用黑名单";
+        }
+    }
+
+    private async Task ToggleSystemMonitorAsync()
+    {
+        try
+        {
+            var current = await _systemMonitorWidgetStateStore.LoadAsync();
+            var updated = current with { IsVisible = !current.IsVisible };
+            await _systemMonitorWidgetStateStore.SaveAsync(updated);
+            SystemMonitorVisibilityRequested?.Invoke(this, updated.IsVisible);
+            StatusText = updated.IsVisible
+                ? "已开启系统监控挂件"
+                : "已关闭系统监控挂件";
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Failed to toggle system monitor widget.");
+            StatusText = "无法更新系统监控挂件状态";
         }
     }
 

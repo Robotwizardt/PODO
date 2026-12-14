@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly PaperTodoHost _paperTodoHost;
     private readonly IAppLogger _logger;
     private DesktopPaperManagerWindow? _desktopPaperManagerWindow;
+    private SystemMonitorWidgetWindow? _systemMonitorWindow;
     private WeeklyPlanService? _weeklyPlanService;
     private WeeklyPlanWindow? _weeklyPlanWindow;
     private Task? _weeklyPlanInitialization;
@@ -72,6 +73,7 @@ public partial class MainWindow : Window
         Loaded += OnLoaded;
         DpiChanged += OnDpiChanged;
         AppThemeManager.ThemeChanged += OnThemeChanged;
+        viewModel.SystemMonitorVisibilityRequested += OnSystemMonitorVisibilityRequested;
     }
 
     private bool _forceClosing;
@@ -168,6 +170,9 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        ViewModel.SystemMonitorVisibilityRequested -= OnSystemMonitorVisibilityRequested;
+        _systemMonitorWindow?.ForceClose();
+        _systemMonitorWindow = null;
         _weeklyPlanWindow?.ForceClose();
         _weeklyPlanService?.Dispose();
         Loaded -= OnLoaded;
@@ -239,6 +244,80 @@ public partial class MainWindow : Window
     {
         if (_weeklyPlanService is not null) await _weeklyPlanService.WaitForPendingChangesAsync();
         if (_weeklyPlanWindow is not null) await _weeklyPlanWindow.FlushAsync();
+    }
+
+    internal async Task InitializeSystemMonitorWidgetAsync()
+    {
+        try
+        {
+            var state = await ViewModel.SystemMonitorWidgetStateStore.LoadAsync();
+            if (state.IsVisible)
+            {
+                ShowSystemMonitorWidget(state);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "Failed to restore system monitor widget.");
+        }
+    }
+
+    internal void RecoverSystemMonitorWidgetHost()
+    {
+        _systemMonitorWindow?.RecoverDesktopHost();
+    }
+
+    internal async Task FlushSystemMonitorWidgetAsync()
+    {
+        if (_systemMonitorWindow is not null)
+        {
+            await _systemMonitorWindow.FlushAsync();
+        }
+    }
+
+    private async void OnSystemMonitorVisibilityRequested(object? sender, bool isVisible)
+    {
+        if (!isVisible)
+        {
+            _systemMonitorWindow?.ForceClose();
+            _systemMonitorWindow = null;
+            return;
+        }
+
+        try
+        {
+            var state = await ViewModel.SystemMonitorWidgetStateStore.LoadAsync();
+            ShowSystemMonitorWidget(state with { IsVisible = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "Failed to open system monitor widget.");
+        }
+    }
+
+    private void ShowSystemMonitorWidget(SystemMonitorWidgetState state)
+    {
+        if (_systemMonitorWindow is null)
+        {
+            var widget = new SystemMonitorWidgetWindow(
+                ViewModel.SystemMonitorWidgetStateStore,
+                state,
+                _logger);
+            widget.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_systemMonitorWindow, widget))
+                {
+                    _systemMonitorWindow = null;
+                }
+            };
+            _systemMonitorWindow = widget;
+        }
+
+        _systemMonitorWindow.Show();
+        if (_systemMonitorWindow.ViewModel.IsTopmost)
+        {
+            _systemMonitorWindow.Activate();
+        }
     }
 
     private void ConfigureBoxControlsTransition()

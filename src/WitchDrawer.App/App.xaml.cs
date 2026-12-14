@@ -186,6 +186,7 @@ public partial class App : Application
                 quickPanelHotKey,
                 paperTodoHost);
             await _mainWindow.InitializeWeeklyPlanAsync();
+            await _mainWindow.InitializeSystemMonitorWidgetAsync();
             _fileDialogAccessHost = new FileDialogAccessHost(
                 drawerService,
                 logger,
@@ -217,7 +218,10 @@ public partial class App : Application
                     logger);
             _mainWindow.ReopenBoxRequested += async (_, boxId) => await _desktopBoxManager.ShowAsync(boxId);
             _mainWindow.DesktopShellRestarted += async (_, _) =>
+            {
                 await _desktopBoxManager.RecoverDesktopHostsAsync();
+                _mainWindow.RecoverSystemMonitorWidgetHost();
+            };
             _mainWindow.Closed += async (_, _) => await _desktopBoxManager.CloseAllAsync();
 
             mainViewModel.UpdateRequested += async (_, result) =>
@@ -522,6 +526,8 @@ public partial class App : Application
             _isPerformingShutdown = false;
             return;
         }
+        try { if (_mainWindow is not null) await _mainWindow.FlushSystemMonitorWidgetAsync(); }
+        catch (Exception ex) { _logger?.Error(ex, "Failed to flush system monitor widget before shutdown."); }
         _fileDialogAccessHost?.Dispose();
         _fileDialogAccessHost = null;
         _taskbarIcon?.Dispose();

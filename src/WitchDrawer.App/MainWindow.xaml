@@ -153,6 +153,31 @@
                     <Button Width="30"
                             Height="30"
                             MinHeight="30"
+                            Margin="0,0,2,0"
+                            Padding="0"
+                            Focusable="False"
+                            Command="{Binding ToggleSystemMonitorCommand}"
+                            ToolTip="系统监控挂件"
+                            AutomationProperties.Name="切换系统监控挂件">
+                        <Button.Style>
+                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource GhostButtonStyle}">
+                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSystemMonitorVisible}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <TextBlock Text="&#xE9D9;"
+                                   FontFamily="{DynamicResource AppIconFontFamily}"
+                                   FontSize="14"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </Button>
+                    <Button Width="30"
+                            Height="30"
+                            MinHeight="30"
                             Padding="0"
                             Focusable="False"
                             Style="{StaticResource GhostButtonStyle}"
@@ -2280,6 +2305,35 @@
                                                     <TextBlock Text="&#xE713;" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" />
                                                 </Button>
                                             </StackPanel>
+                                        </Grid>
+
+                                        <Border Height="1" Background="{DynamicResource BorderBrushSoft}" />
+
+                                        <!-- System Monitor Desktop Widget -->
+                                        <Grid Margin="14,11">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="系统监控挂件" FontWeight="Medium" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                <TextBlock Text="在桌面显示 CPU、内存、网速、磁盘、运行时间与电量" Margin="0,2,12,0" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Command="{Binding ToggleSystemMonitorCommand}"
+                                                    VerticalAlignment="Center"
+                                                    AutomationProperties.Name="切换系统监控挂件">
+                                                <Button.Style>
+                                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource AppSwitchButtonStyle}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSystemMonitorVisible}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                                                                <Setter Property="HorizontalContentAlignment" Value="Right" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
                                         </Grid>
 
                                         <Border Height="1" Background="{DynamicResource BorderBrushSoft}" />

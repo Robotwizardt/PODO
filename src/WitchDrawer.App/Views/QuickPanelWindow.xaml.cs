@@ -94,22 +94,6 @@ public partial class QuickPanelWindow : Window
         }
     }
 
-    private void OnHoverCardMouseEnter(object sender, MouseEventArgs e)
-    {
-        if (sender is UIElement element)
-        {
-            WindowMotion.AnimateTranslateY(element, -1, 120);
-        }
-    }
-
-    private void OnHoverCardMouseLeave(object sender, MouseEventArgs e)
-    {
-        if (sender is UIElement element)
-        {
-            WindowMotion.AnimateTranslateY(element, 0, 180);
-        }
-    }
-
     private async void OnItemsMouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject source)

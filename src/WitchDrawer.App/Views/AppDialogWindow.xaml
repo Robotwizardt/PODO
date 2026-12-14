@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:ClassModifier="internal"
         Title="PODO"
-        Width="420"
+        Width="408"
         SizeToContent="WidthAndHeight"
-        MinWidth="360"
-        MaxWidth="560"
+        MinWidth="348"
+        MaxWidth="520"
         ShowInTaskbar="False"
         WindowStyle="None"
         AllowsTransparency="False"
@@ -19,46 +19,43 @@
         PreviewKeyDown="OnPreviewKeyDown">
     <Window.Resources>
         <Style x:Key="DialogButtonStyle"
-               BasedOn="{StaticResource GhostButtonStyle}"
+               BasedOn="{StaticResource {x:Type Button}}"
                TargetType="Button">
-            <Setter Property="MinWidth" Value="92" />
-            <Setter Property="Height" Value="32" />
+            <Setter Property="MinWidth" Value="80" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinHeight" Value="30" />
             <Setter Property="Margin" Value="8,0,0,0" />
             <Setter Property="Padding" Value="14,0" />
-            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+            <Setter Property="FontSize" Value="12.5" />
         </Style>
         <Style x:Key="DialogPrimaryButtonStyle"
                BasedOn="{StaticResource PrimaryButtonStyle}"
                TargetType="Button">
-            <Setter Property="MinWidth" Value="92" />
-            <Setter Property="Height" Value="32" />
+            <Setter Property="MinWidth" Value="80" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinHeight" Value="30" />
             <Setter Property="Margin" Value="8,0,0,0" />
             <Setter Property="Padding" Value="14,0" />
-            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+            <Setter Property="FontSize" Value="12.5" />
         </Style>
         <Style x:Key="DialogDangerButtonStyle"
                BasedOn="{StaticResource DangerButtonStyle}"
                TargetType="Button">
-            <Setter Property="MinWidth" Value="92" />
-            <Setter Property="Height" Value="32" />
+            <Setter Property="MinWidth" Value="80" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinHeight" Value="30" />
             <Setter Property="Margin" Value="8,0,0,0" />
             <Setter Property="Padding" Value="14,0" />
-            <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+            <Setter Property="FontSize" Value="12.5" />
         </Style>
     </Window.Resources>
 
-    <Border Background="{DynamicResource ControlCenterSurfaceBrush}"
-            BorderBrush="{DynamicResource GlassStrokeBrush}"
+    <Border Background="{DynamicResource AcrylicSurfaceBrush}"
+            BorderBrush="{DynamicResource AcrylicStrokeBrush}"
             BorderThickness="1"
             CornerRadius="{DynamicResource WindowCornerRadius}"
-            Padding="20,18,20,18"
+            Padding="20"
             ClipToBounds="True">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="18"
-                              Direction="270"
-                              Opacity="0.24"
-                              ShadowDepth="4" />
-        </Border.Effect>
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -66,16 +63,16 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid Grid.Row="0" Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Width="30"
                         Height="30"
-                        CornerRadius="15"
+                        CornerRadius="8"
                         HorizontalAlignment="Left"
-                        VerticalAlignment="Top">
+                        VerticalAlignment="Center">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Background" Value="{DynamicResource GlassControlBrush}" />
@@ -89,12 +86,15 @@
                                 <DataTrigger Binding="{Binding IconKind}" Value="Error">
                                     <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding IconKind}" Value="None">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
                     <TextBlock Text="{Binding Glyph}"
-                               FontFamily="Segoe MDL2 Assets"
-                               FontSize="15"
+                               FontFamily="{DynamicResource AppIconFontFamily}"
+                               FontSize="14"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center">
                         <TextBlock.Style>
@@ -118,17 +118,17 @@
                 <TextBlock Grid.Column="1"
                            Text="{Binding Title}"
                            FontFamily="{DynamicResource AppDisplayFontFamily}"
-                           FontSize="{DynamicResource SectionFontSize}"
+                           FontSize="14.5"
                            FontWeight="SemiBold"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center"
-                           Margin="12,0,0,0"
+                           Margin="11,0,0,0"
                            TextTrimming="CharacterEllipsis" />
             </Grid>
 
             <TextBlock Grid.Row="1"
                        Text="{Binding Message}"
-                       FontSize="{DynamicResource BodyFontSize}"
+                       FontSize="12.5"
                        Foreground="{DynamicResource TextMutedBrush}"
                        TextWrapping="Wrap"
                        LineHeight="20"
@@ -137,19 +137,19 @@
             <StackPanel Grid.Row="2"
                         Orientation="Horizontal"
                         HorizontalAlignment="Right">
-                <Button x:Name="AffirmativeButton"
-                        Style="{DynamicResource DialogPrimaryButtonStyle}"
-                        Click="OnAffirmativeClick"
-                        IsDefault="True" />
+                <Button x:Name="CancelButton"
+                        Style="{DynamicResource DialogButtonStyle}"
+                        Click="OnCancelClick"
+                        Visibility="Collapsed" />
                 <Button x:Name="NegativeButton"
                         Style="{DynamicResource DialogButtonStyle}"
                         Click="OnNegativeClick"
                         IsCancel="True"
                         Visibility="Collapsed" />
-                <Button x:Name="CancelButton"
-                        Style="{DynamicResource DialogButtonStyle}"
-                        Click="OnCancelClick"
-                        Visibility="Collapsed" />
+                <Button x:Name="AffirmativeButton"
+                        Style="{DynamicResource DialogPrimaryButtonStyle}"
+                        Click="OnAffirmativeClick"
+                        IsDefault="True" />
             </StackPanel>
         </Grid>
     </Border>

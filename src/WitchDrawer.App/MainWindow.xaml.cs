@@ -292,32 +292,13 @@ public partial class MainWindow : Window
 
     private void OnMainWindowSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (HeaderStatusPill is null || HeaderShortcutPill is null)
+        if (HeaderStatusPill is null)
         {
             return;
         }
 
-        // Keep the shell controls from competing with the core content at compact widths.
-        // These are presentation-only affordances; bindings and commands remain untouched.
-        var width = e.NewSize.Width;
-        HeaderShortcutPill.Visibility = width >= 900 ? Visibility.Visible : Visibility.Collapsed;
-        HeaderStatusPill.Visibility = width >= 840 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void OnHoverCardMouseEnter(object sender, MouseEventArgs e)
-    {
-        if (sender is UIElement element)
-        {
-            WindowMotion.AnimateTranslateY(element, -1, 120);
-        }
-    }
-
-    private void OnHoverCardMouseLeave(object sender, MouseEventArgs e)
-    {
-        if (sender is UIElement element)
-        {
-            WindowMotion.AnimateTranslateY(element, 0, 180);
-        }
+        // Keep transient status quiet at compact widths without disturbing commands or bindings.
+        HeaderStatusPill.Visibility = e.NewSize.Width >= 900 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateIconDisplayMetrics(DpiScale dpi)

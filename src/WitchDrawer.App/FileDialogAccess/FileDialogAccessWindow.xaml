@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:ClassModifier="internal"
         Title="文件对话框访问窗"
-        Width="320"
+        Width="312"
         MinWidth="240"
         MaxWidth="520"
         MinHeight="240"
@@ -23,40 +23,24 @@
              PaperTodo, which keeps its own ink-on-paper menu design. -->
         <Style TargetType="{x:Type ContextMenu}" BasedOn="{StaticResource AppContextMenuStyle}" />
         <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource AppMenuItemStyle}" />
-        <Style x:Key="HeaderIconButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="30" />
+        <Style x:Key="HeaderIconButtonStyle" TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinHeight" Value="28" />
             <Setter Property="Margin" Value="2,0" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{DynamicResource AppFocusVisualStyle}" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                </Trigger>
-            </Style.Triggers>
+            <Setter Property="FontFamily" Value="{DynamicResource AppIconFontFamily}" />
+            <Setter Property="FontSize" Value="12.5" />
         </Style>
-        <Style x:Key="AccessItemButtonStyle" TargetType="Button">
+        <Style x:Key="AccessItemButtonStyle" TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="8,7" />
+            <Setter Property="Padding" Value="9,7" />
             <Setter Property="Margin" Value="0,1" />
-            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="ToolTip" Value="{Binding StoragePath}" />
-            <Setter Property="FocusVisualStyle" Value="{DynamicResource AppFocusVisualStyle}" />
             <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
-                </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.48" />
+                    <Setter Property="Opacity" Value="0.45" />
                     <Setter Property="Cursor" Value="Arrow" />
                 </Trigger>
             </Style.Triggers>
@@ -72,22 +56,33 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0"
                                Text="{Binding TypeGlyph}"
-                               FontFamily="Segoe MDL2 Assets"
-                               FontSize="16"
+                               FontFamily="{DynamicResource AppIconFontFamily}"
+                               FontSize="15"
                                Foreground="{DynamicResource AccentBrush}"
                                VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}"
                                    FontSize="12.5"
-                                   FontWeight="SemiBold"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding TypeLabel}"
-                                   FontSize="{DynamicResource CaptionFontSize}"
+                                   FontSize="11"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding StatusText}"
-                                   FontSize="{DynamicResource CaptionFontSize}"
-                                   Foreground="{DynamicResource DangerBrush}" />
+                                   FontSize="11"
+                                   Foreground="{DynamicResource DangerBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Grid>
             </Button>
@@ -97,88 +92,94 @@
     <Border BorderBrush="{DynamicResource AcrylicStrokeBrush}"
             BorderThickness="1"
             Background="{DynamicResource AcrylicSurfaceBrush}"
-            CornerRadius="12"
+            CornerRadius="{DynamicResource WindowCornerRadius}"
             ClipToBounds="True">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="44" />
+                <RowDefinition Height="42" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0" Margin="12,0,6,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock VerticalAlignment="Center"
-                           Text="收纳盒"
-                           FontSize="14"
-                           FontWeight="SemiBold" />
-                <Button Grid.Column="1"
-                        Style="{StaticResource HeaderIconButtonStyle}"
-                        Content="&#xE72C;"
-                        Command="{Binding RefreshCommand}"
-                        ToolTip="刷新"
-                        AutomationProperties.Name="刷新收纳盒" />
-                <Button x:Name="MoreButton"
-                        Grid.Column="2"
-                        Style="{StaticResource HeaderIconButtonStyle}"
-                        Content="&#xE712;"
-                        ToolTip="更多"
-                        AutomationProperties.Name="更多选项"
-                        Click="OnMoreButtonClick">
-                    <Button.ContextMenu>
-                        <ContextMenu Placement="Bottom">
-                            <MenuItem Header="对此应用不再显示"
-                                      Command="{Binding PlacementTarget.DataContext.BlacklistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                                <MenuItem.Icon>
-                                    <TextBlock Text="&#xE7E8;"
-                                               FontFamily="Segoe MDL2 Assets"
-                                               FontSize="13"
-                                               Foreground="{DynamicResource TextMutedBrush}" />
-                                </MenuItem.Icon>
-                            </MenuItem>
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-                <Button Grid.Column="3"
-                        Style="{StaticResource HeaderIconButtonStyle}"
-                        Content="&#xE711;"
-                        Command="{Binding CloseCommand}"
-                        ToolTip="关闭当前访问窗"
-                        AutomationProperties.Name="关闭当前访问窗" />
-            </Grid>
+            <Border Grid.Row="0"
+                    Background="{DynamicResource GlassInnerBrush}"
+                    BorderBrush="{DynamicResource BorderBrushSoft}"
+                    BorderThickness="0,0,0,1"
+                    Padding="14,0,6,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Text="收纳盒"
+                               FontSize="13.5"
+                               FontWeight="SemiBold" />
+                    <Button Grid.Column="1"
+                            Style="{StaticResource HeaderIconButtonStyle}"
+                            Content="&#xE72C;"
+                            Command="{Binding RefreshCommand}"
+                            ToolTip="刷新"
+                            AutomationProperties.Name="刷新收纳盒" />
+                    <Button x:Name="MoreButton"
+                            Grid.Column="2"
+                            Style="{StaticResource HeaderIconButtonStyle}"
+                            Content="&#xE712;"
+                            ToolTip="更多"
+                            AutomationProperties.Name="更多选项"
+                            Click="OnMoreButtonClick">
+                        <Button.ContextMenu>
+                            <ContextMenu Placement="Bottom">
+                                <MenuItem Header="对此应用不再显示"
+                                          Command="{Binding PlacementTarget.DataContext.BlacklistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                                    <MenuItem.Icon>
+                                        <TextBlock Text="&#xE7E8;"
+                                                   FontFamily="{DynamicResource AppIconFontFamily}"
+                                                   FontSize="13"
+                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Grid.Column="3"
+                            Style="{StaticResource HeaderIconButtonStyle}"
+                            Content="&#xE8BB;"
+                            Command="{Binding CloseCommand}"
+                            ToolTip="关闭当前访问窗"
+                            AutomationProperties.Name="关闭当前访问窗" />
+                </Grid>
+            </Border>
 
-            <Grid Grid.Row="1" Margin="10,0,10,8">
+            <Grid Grid.Row="1" Margin="10,10,10,8">
                 <TextBlock Text="&#xE721;"
-                           FontFamily="Segoe MDL2 Assets"
+                           FontFamily="{DynamicResource AppIconFontFamily}"
+                           FontSize="12.5"
                            Foreground="{DynamicResource TextMutedBrush}"
                            VerticalAlignment="Center"
-                           Margin="9,0,0,0"
+                           Margin="10,0,0,0"
                            Panel.ZIndex="1"
                            IsHitTestVisible="False" />
                 <TextBox x:Name="SearchBox"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                         Height="34"
-                         Padding="30,7,8,6"
+                         Height="32"
+                         Padding="30,6,8,6"
                          VerticalContentAlignment="Center"
-                         BorderBrush="{DynamicResource BorderBrushSoft}"
-                         Background="{DynamicResource PanelBrush}"
                          AutomationProperties.Name="搜索收纳盒" />
             </Grid>
 
             <Border Grid.Row="2"
                     Margin="10,0,10,8"
-                    Padding="8,6"
+                    Padding="10,6"
+                    CornerRadius="{DynamicResource ControlCornerRadius}"
                     Background="{DynamicResource DangerSoftBrush}"
                     Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <TextBlock Text="{Binding ErrorText}"
                            Foreground="{DynamicResource DangerBrush}"
-                           FontSize="{DynamicResource CaptionFontSize}"
+                           FontSize="11.5"
                            TextWrapping="Wrap" />
             </Border>
 
@@ -187,22 +188,26 @@
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           PreviewMouseWheel="OnAccessScrollViewerPreviewMouseWheel">
-                <StackPanel Margin="10,0,10,10">
+                <ScrollViewer.Resources>
+                    <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource DrawerScrollBarStyle}" />
+                </ScrollViewer.Resources>
+                <StackPanel Margin="8,0,8,10">
                     <StackPanel Visibility="{Binding HasRecentEntries, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Text="最近使用"
-                                   Margin="6,4,6,3"
-                                    FontSize="{DynamicResource CaptionFontSize}"
+                                   Margin="8,2,8,4"
+                                   FontSize="11"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextMutedBrush}" />
                         <ItemsControl ItemsSource="{Binding RecentEntries}"
                                       ItemTemplate="{StaticResource AccessEntryTemplate}" />
-                    <Separator Margin="4,7"
-                               Background="{DynamicResource AcrylicStrokeBrush}" />
+                        <Border Height="1"
+                                Margin="6,8"
+                                Background="{DynamicResource BorderBrushSoft}" />
                     </StackPanel>
 
                     <TextBlock Text="全部收纳盒"
-                               Margin="6,2,6,3"
-                                FontSize="{DynamicResource CaptionFontSize}"
+                               Margin="8,2,8,4"
+                               FontSize="11"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextMutedBrush}" />
                     <ListBox x:Name="AccessList"
@@ -223,14 +228,15 @@
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Padding" Value="0" />
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                 <Setter Property="Background" Value="Transparent" />
-                                 <Setter Property="BorderThickness" Value="0" />
-                                 <Setter Property="FocusVisualStyle" Value="{DynamicResource AppFocusVisualStyle}" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="FocusVisualStyle" Value="{DynamicResource AppFocusVisualStyle}" />
                             </Style>
                         </ListBox.ItemContainerStyle>
                     </ListBox>
                     <TextBlock Text="没有匹配的收纳盒"
                                Margin="8,18"
+                               FontSize="12"
                                HorizontalAlignment="Center"
                                Foreground="{DynamicResource TextMutedBrush}">
                         <TextBlock.Style>

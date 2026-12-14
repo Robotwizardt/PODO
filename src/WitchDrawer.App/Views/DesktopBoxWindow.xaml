@@ -353,7 +353,7 @@
             <Style TargetType="Border">
                 <Setter Property="Margin" Value="6" />
                 <Setter Property="Background" Value="{DynamicResource GlassSurfaceBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource GlassStrokeBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AcrylicStrokeBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="{DynamicResource WindowCornerRadius}" />
                 <Style.Triggers>
@@ -386,10 +386,10 @@
             <Border Grid.RowSpan="2"
                     Margin="1"
                     BorderBrush="{DynamicResource GlassHighlightBrush}"
-                    BorderThickness="1,1,0,0"
-                    CornerRadius="16"
+                    BorderThickness="0,1,0,0"
+                    CornerRadius="{DynamicResource WindowCornerRadius}"
                     IsHitTestVisible="False"
-                    Opacity="0.62" />
+                    Opacity="0.32" />
 
             <Border Grid.RowSpan="2"
                     Panel.ZIndex="30"
@@ -566,13 +566,16 @@
                            HorizontalOffset="-132"
                            AllowsTransparency="True"
                            StaysOpen="True">
-                        <Border Margin="6"
+                        <Border Margin="10"
                                 MinWidth="168"
                                 Padding="5"
-                                Background="{DynamicResource PanelBrush}"
-                                BorderBrush="{DynamicResource BorderBrushSoft}"
+                                Background="{DynamicResource AcrylicSurfaceBrush}"
+                                BorderBrush="{DynamicResource AcrylicStrokeBrush}"
                                 BorderThickness="1"
-                                CornerRadius="7">
+                                CornerRadius="{DynamicResource PopupCornerRadius}">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.22" Direction="270" />
+                            </Border.Effect>
                             <StackPanel>
                                 <Button Click="OnOpenProjectDesktopRename"
                                         Style="{StaticResource ProjectDesktopActionMenuItemStyle}">
@@ -650,13 +653,16 @@
                            AllowsTransparency="True"
                            StaysOpen="True"
                            PopupAnimation="{x:Static infrastructure:WindowMotion.PopupAnimation}">
-                        <Border Margin="6"
-                                Width="220"
-                                Padding="9"
-                                Background="{DynamicResource PanelBrush}"
-                                BorderBrush="{DynamicResource BorderBrushSoft}"
+                        <Border Margin="10"
+                                Width="224"
+                                Padding="10"
+                                Background="{DynamicResource AcrylicSurfaceBrush}"
+                                BorderBrush="{DynamicResource AcrylicStrokeBrush}"
                                 BorderThickness="1"
-                                CornerRadius="7">
+                                CornerRadius="{DynamicResource PopupCornerRadius}">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.22" Direction="270" />
+                            </Border.Effect>
                             <StackPanel>
                                 <TextBox x:Name="ProjectDesktopRenameTextBox"
                                          Height="28"
@@ -880,7 +886,7 @@
                         <MenuItem Header="新建文件夹" Click="OnCreateFolderClick">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE8F4;"
-                                           FontFamily="Segoe MDL2 Assets"
+                                           FontFamily="{DynamicResource AppIconFontFamily}"
                                            FontSize="13"
                                            Foreground="{DynamicResource TextMutedBrush}" />
                             </MenuItem.Icon>
@@ -888,7 +894,7 @@
                         <MenuItem Header="新建文本文档" Click="OnCreateTextFileClick">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE8A5;"
-                                           FontFamily="Segoe MDL2 Assets"
+                                           FontFamily="{DynamicResource AppIconFontFamily}"
                                            FontSize="13"
                                            Foreground="{DynamicResource TextMutedBrush}" />
                             </MenuItem.Icon>
@@ -897,7 +903,7 @@
                         <MenuItem x:Name="RenameFileMenuItem" Header="重命名" Click="OnRenameFileClick">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE8AC;"
-                                           FontFamily="Segoe MDL2 Assets"
+                                           FontFamily="{DynamicResource AppIconFontFamily}"
                                            FontSize="13"
                                            Foreground="{DynamicResource TextMutedBrush}" />
                             </MenuItem.Icon>
@@ -905,7 +911,7 @@
                         <MenuItem x:Name="CopyFileMenuItem" Header="复制" Click="OnCopyFileClick" InputGestureText="Ctrl+C">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE8C8;"
-                                           FontFamily="Segoe MDL2 Assets"
+                                           FontFamily="{DynamicResource AppIconFontFamily}"
                                            FontSize="13"
                                            Foreground="{DynamicResource TextMutedBrush}" />
                             </MenuItem.Icon>
@@ -913,7 +919,7 @@
                         <MenuItem x:Name="PasteFileMenuItem" Header="粘贴" Click="OnPasteFileClick" InputGestureText="Ctrl+V">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE77F;"
-                                           FontFamily="Segoe MDL2 Assets"
+                                           FontFamily="{DynamicResource AppIconFontFamily}"
                                            FontSize="13"
                                            Foreground="{DynamicResource TextMutedBrush}" />
                             </MenuItem.Icon>
@@ -926,7 +932,7 @@
                                   Style="{DynamicResource AppDangerMenuItemStyle}">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE74D;"
-                                           FontFamily="Segoe MDL2 Assets"
+                                           FontFamily="{DynamicResource AppIconFontFamily}"
                                            FontSize="13"
                                            Foreground="{DynamicResource DangerBrush}" />
                             </MenuItem.Icon>
@@ -2119,9 +2125,9 @@
                         PreviewMouseMove="OnDrawerIconMouseMove"
                         Opacity="0"
                         Background="Transparent"
-                        BorderBrush="{DynamicResource GlassStrokeBrush}"
+                        BorderBrush="{DynamicResource AcrylicStrokeBrush}"
                         BorderThickness="1"
-                        CornerRadius="16"
+                        CornerRadius="{DynamicResource WindowCornerRadius}"
                         RenderTransformOrigin="0.5,0.5">
                     <Border.RenderTransform>
                         <ScaleTransform x:Name="DrawerSecondaryPopupScale"
@@ -2130,20 +2136,7 @@
                     </Border.RenderTransform>
                     <Grid>
                         <Border Background="{DynamicResource DrawerSecondarySurfaceBrush}"
-                                CornerRadius="15" />
-                        <Border Margin="1"
-                                BorderBrush="#4DFFFFFF"
-                                BorderThickness="1"
-                                CornerRadius="14"
-                                IsHitTestVisible="False">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#22FFFFFF" Offset="0" />
-                                    <GradientStop Color="#04FFFFFF" Offset="0.52" />
-                                    <GradientStop Color="#100EA5E9" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                        </Border>
+                                CornerRadius="{DynamicResource WindowCornerRadius}" />
                         <ListBox Margin="10"
                                  ItemsSource="{Binding DrawerSecondaryItems}"
                                  HorizontalAlignment="Stretch"
@@ -2532,12 +2525,16 @@
                    AllowsTransparency="True"
                    StaysOpen="True"
                    PopupAnimation="{x:Static infrastructure:WindowMotion.PopupAnimation}">
-                <Border Width="240"
-                        Padding="10"
-                        Background="{DynamicResource PanelBrush}"
-                        BorderBrush="{DynamicResource BorderBrushSoft}"
+                <Border Width="244"
+                        Margin="10"
+                        Padding="12"
+                        Background="{DynamicResource AcrylicSurfaceBrush}"
+                        BorderBrush="{DynamicResource AcrylicStrokeBrush}"
                         BorderThickness="1"
-                        CornerRadius="7">
+                        CornerRadius="{DynamicResource PopupCornerRadius}">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.22" Direction="270" />
+                    </Border.Effect>
                     <StackPanel>
                          <TextBlock Text="修改文件名称"
                                     Margin="1,0,0,7"

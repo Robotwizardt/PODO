@@ -21,6 +21,10 @@ public partial class WeeklyPlanView : UserControl
         Heading.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         DesktopButton.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         Filters.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        if (compact)
+        {
+            Margin = new Thickness(10, 8, 10, 10);
+        }
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         Render();
@@ -76,53 +80,57 @@ public partial class WeeklyPlanView : UserControl
                     && (_compact || selectedProject == "" || (selectedProject == "none" ? i.ProjectId is null : i.ProjectId == selectedProject));
             }).ToArray();
             PlanGrid.Children.Clear(); PlanGrid.ColumnDefinitions.Clear(); PlanGrid.RowDefinitions.Clear();
-            PlanGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+            PlanGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
             for (var day = 0; day < 7; day++) PlanGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            PlanGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) });
+            PlanGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
             PlanGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 80 });
             PlanGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 80 });
+            Place(new Grid(), 0, 0, false, isHeader: true);
             for (var d = 0; d < 7; d++)
             {
                 var date = _monday.AddDays(d);
                 var today = date == DateOnly.FromDateTime(DateTime.Today);
-                var text = Themed(new TextBlock { Text = $"周{("一二三四五六日")[d]}  {date.Day}", FontSize = _compact ? 10 : 12, FontWeight = FontWeights.SemiBold,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, TextBlock.ForegroundProperty, today ? "AccentBrush" : "TextPrimaryBrush");
-                Place(text, 0, d + 1, today);
+                var text = Themed(new TextBlock { Text = $"周{("一二三四五六日")[d]} {date.Day}", FontSize = _compact ? 10.5 : 11.5, FontWeight = FontWeights.SemiBold,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, TextBlock.ForegroundProperty, today ? "AccentBrush" : "TextMutedBrush");
+                Place(text, 0, d + 1, today, isHeader: true);
             }
             foreach (var period in Enum.GetValues<WeeklyPlanPeriod>())
             {
                 var row = period == WeeklyPlanPeriod.Morning ? 1 : 2;
                 Place(Themed(new TextBlock { Text = row == 1 ? "上\n午" : "下\n午", TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                    FontSize = 11 }, TextBlock.ForegroundProperty, "TextMutedBrush"), row, 0, false);
+                    FontSize = 11 }, TextBlock.ForegroundProperty, "TextMutedBrush"), row, 0, false, isHeader: true);
                 for (var d = 0; d < 7; d++)
                 {
                     var date = _monday.AddDays(d);
-                    var panel = new StackPanel { Margin = new Thickness(4) };
+                    var panel = new StackPanel { Margin = new Thickness(5) };
                     var slot = visible.Where(e => e.Date == date && e.Period == period).ToArray();
                     foreach (var entry in slot) panel.Children.Add(TaskCard(entry, all[(entry.PaperId, entry.ItemId)]));
-                    if (slot.Length == 0) panel.Children.Add(Themed(new TextBlock { Text = "—", HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,22,0,0) }, TextBlock.ForegroundProperty, "TextMutedBrush"));
-                    Place(panel, row, d + 1, date == DateOnly.FromDateTime(DateTime.Today));
+                    Place(panel, row, d + 1, date == DateOnly.FromDateTime(DateTime.Today), isHeader: false);
                 }
             }
             var done = entries.Count(e => all[(e.PaperId, e.ItemId)].IsCompleted);
             var percent = entries.Count == 0 ? 0 : (int)Math.Round(done * 100d / entries.Count);
-            Summary.Text = $"{entries.Count} 项 · {done} 项已完成" + (_compact ? "" : "  ·  上午、下午各最多 3 项");
+            Summary.Text = $"{entries.Count} 项 · {done} 项已完成";
             Progress.Value = percent; ProgressText.Text = percent + "%";
         }
         finally { _rendering = false; }
     }
-    private void Place(UIElement element, int row, int column, bool today)
+    private void Place(UIElement element, int row, int column, bool today, bool isHeader)
     {
-        var border = new Border { Child = element, BorderThickness = new Thickness(0,0,1,1) };
+        var right = column == 7 ? 0 : 1;
+        var bottom = row == 2 ? 0 : 1;
+        var border = new Border { Child = element, BorderThickness = new Thickness(0, 0, right, bottom) };
         border.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSoft");
-        border.SetResourceReference(Border.BackgroundProperty, today ? "AccentSoftBrush" : "GlassInnerBrush");
+        if (today) border.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush");
+        else if (isHeader) border.SetResourceReference(Border.BackgroundProperty, "GlassInnerBrush");
+        else border.Background = Brushes.Transparent;
         Grid.SetRow(border, row); Grid.SetColumn(border, column); PlanGrid.Children.Add(border);
     }
     private FrameworkElement TaskCard(WeeklyPlanEntry entry, WeeklyPlanSourceTodo item)
     {
         var color = Brush(item.ProjectColor ?? "#91A7C0");
         var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(17) }); grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var check = new CheckBox { IsChecked = item.IsCompleted, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0,4,0,0), ToolTip = item.IsCompleted ? "恢复待办" : "标记完成" };
+        var check = new CheckBox { IsChecked = item.IsCompleted, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0), ToolTip = item.IsCompleted ? "恢复待办" : "标记完成" };
         check.SetResourceReference(StyleProperty, "AppTaskCheckBoxStyle");
         System.Windows.Automation.AutomationProperties.SetName(check, "完成 " + item.Title);
         check.Click += (_, _) =>
@@ -133,19 +141,19 @@ public partial class WeeklyPlanView : UserControl
         };
         grid.Children.Add(check);
         var contents = new StackPanel();
-        contents.Children.Add(new TextBlock { Text = item.Title, FontSize = _compact ? 10 : 11, FontWeight = FontWeights.SemiBold,
+        contents.Children.Add(new TextBlock { Text = item.Title, FontSize = _compact ? 10 : 11, FontWeight = FontWeights.Medium,
             TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = _compact ? TextWrapping.NoWrap : TextWrapping.Wrap,
             MaxHeight = _compact ? 16 : 32, TextDecorations = item.IsCompleted ? TextDecorations.Strikethrough : null });
         contents.Children.Add(Themed(new TextBlock { Text = item.ProjectName ?? item.Label, FontSize = _compact ? 9 : 10,
-            Margin = new Thickness(0,2,0,0), TextTrimming = TextTrimming.CharacterEllipsis }, TextBlock.ForegroundProperty, "TextMutedBrush"));
+            Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis }, TextBlock.ForegroundProperty, "TextMutedBrush"));
         var detail = new Button { Content = contents, Padding = new Thickness(0), Margin = new Thickness(0), Background = Brushes.Transparent,
-            BorderBrush = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = item.Title + "\n" + item.Label + "\n点击查看详情或调整排期" };
+            BorderBrush = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = item.Title + "\n" + item.Label };
         detail.SetResourceReference(StyleProperty, "GhostButtonStyle");
         detail.MinHeight = 0;
         detail.Click += (_, _) => OpenEditor(entry);
         Grid.SetColumn(detail, 1); grid.Children.Add(detail);
-        var card = new Border { Child = grid, Padding = new Thickness(4), BorderBrush = color, BorderThickness = new Thickness(3,0,0,0),
-            CornerRadius = new CornerRadius(6), Margin = new Thickness(0,0,0,4), Opacity = item.IsCompleted ? .6 : 1 };
+        var card = new Border { Child = grid, Padding = new Thickness(6, 5, 6, 5), BorderBrush = color, BorderThickness = new Thickness(2.5, 0, 0, 0),
+            CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 0, 4), Opacity = item.IsCompleted ? .54 : 1 };
         card.SetResourceReference(Border.BackgroundProperty, "GlassControlBrush");
         if (item.ProjectColor is null) card.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSoft");
         return card;

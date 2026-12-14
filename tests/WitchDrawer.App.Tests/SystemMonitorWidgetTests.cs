@@ -246,4 +246,54 @@ public sealed class SystemMonitorWidgetTests
         Assert.True(SystemMonitorWidgetViewModel.ComputeNetworkLevel(1024 * 1024) > 0.5);
         Assert.Equal(1.0, SystemMonitorWidgetViewModel.ComputeNetworkLevel(100.0 * 1024 * 1024));
     }
+
+    [Fact]
+    public async Task StateStore_DismissPreservesSkinAndPosition()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "PODO-SystemMonitor-Dismiss", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new AppPaths(root);
+            var repository = new DrawerRepository(paths.DatabasePath);
+            var drawerService = new DrawerService(paths, repository);
+            await drawerService.InitializeAsync();
+
+            var store = new SystemMonitorWidgetStateStore(drawerService);
+            SystemMonitorWidgetState? observed = null;
+            store.StateChanged += (_, s) => observed = s;
+
+            await store.SaveAsync(new SystemMonitorWidgetState(
+                IsVisible: true,
+                Left: 960,
+                Top: 40,
+                IsLocked: false,
+                IsCompact: false,
+                IsTopmost: false,
+                Skin: SystemMonitorSkin.WaveHud,
+                IsHudDrawerExpanded: true));
+
+            await store.SaveAsync(new SystemMonitorWidgetState(
+                IsVisible: false,
+                Left: 960,
+                Top: 40,
+                IsLocked: false,
+                IsCompact: false,
+                IsTopmost: false,
+                Skin: SystemMonitorSkin.WaveHud,
+                IsHudDrawerExpanded: true));
+
+            Assert.NotNull(observed);
+            Assert.False(observed!.IsVisible);
+            Assert.Equal(SystemMonitorSkin.WaveHud, observed.Skin);
+            Assert.Equal(960, observed.Left);
+            Assert.True(observed.IsHudDrawerExpanded);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
 }

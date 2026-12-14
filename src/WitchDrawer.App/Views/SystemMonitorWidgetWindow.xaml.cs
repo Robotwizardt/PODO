@@ -23,6 +23,7 @@ public partial class SystemMonitorWidgetWindow : Window
     private bool _needsDefaultPlacement;
     private bool _allowClose;
     private bool _closing;
+    private bool _isClosed;
 
     public SystemMonitorWidgetWindow(
         SystemMonitorWidgetStateStore stateStore,
@@ -94,8 +95,24 @@ public partial class SystemMonitorWidgetWindow : Window
 
     public void ForceClose()
     {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        _closing = true;
         _allowClose = true;
-        Close();
+        _saveTimer.Stop();
+        ViewModel.Stop();
+        _nativeWindow?.DetachFromDesktop();
+        try
+        {
+            Close();
+        }
+        catch (InvalidOperationException)
+        {
+            // Ignore if the window is already tearing down.
+        }
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -109,7 +126,10 @@ public partial class SystemMonitorWidgetWindow : Window
             _source?.AddHook(WindowMessageHook);
         }
 
-        ApplyLayering();
+        if (ViewModel.IsTopmost)
+        {
+            ApplyLayering();
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -226,7 +246,58 @@ public partial class SystemMonitorWidgetWindow : Window
         QueueSave();
     }
 
-    private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+    private void OnCloseClick(object sender, RoutedEventArgs e)
+    {
+        _ = DismissAndCloseAsync();
+    }
+
+    private async Task DismissAndCloseAsync()
+    {
+        if (_closing || _isClosed)
+        {
+            return;
+        }
+
+        _closing = true;
+        _saveTimer.Stop();
+        ViewModel.Stop();
+        try
+        {
+            Hide();
+        }
+        catch (InvalidOperationException)
+        {
+            // Ignore if already closing.
+        }
+
+        _nativeWindow?.DetachFromDesktop();
+        await SaveStateQuietlyAsync(isVisible: false);
+
+        if (_isClosed)
+        {
+            return;
+        }
+
+        _allowClose = true;
+        await Dispatcher.InvokeAsync(
+            () =>
+            {
+                if (_isClosed)
+                {
+                    return;
+                }
+
+                try
+                {
+                    Close();
+                }
+                catch (InvalidOperationException)
+                {
+                    // Ignore if closed concurrently.
+                }
+            },
+            DispatcherPriority.Background);
+    }
 
     private void ApplySkin(SystemMonitorSkin skin)
     {
@@ -291,8 +362,14 @@ public partial class SystemMonitorWidgetWindow : Window
 
     private void ApplyLayering()
     {
+        if (_closing || _isClosed)
+        {
+            return;
+        }
+
         if (ViewModel.IsTopmost)
         {
+            _nativeWindow?.DetachFromDesktop();
             Topmost = true;
             return;
         }
@@ -302,7 +379,7 @@ public partial class SystemMonitorWidgetWindow : Window
             DispatcherPriority.Background,
             new Action(() =>
             {
-                if (!ViewModel.IsTopmost)
+                if (!_closing && !_isClosed && !ViewModel.IsTopmost)
                 {
                     _nativeWindow?.TryAttachToDesktop();
                     _nativeWindow?.SendToBottom();
@@ -353,10 +430,11 @@ public partial class SystemMonitorWidgetWindow : Window
         _saveTimer.Start();
     }
 
-    private async void OnClosing(object? sender, CancelEventArgs e)
+    private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (_allowClose)
         {
+            _nativeWindow?.DetachFromDesktop();
             return;
         }
 
@@ -366,18 +444,20 @@ public partial class SystemMonitorWidgetWindow : Window
             return;
         }
 
-        _closing = true;
-        _saveTimer.Stop();
-        await SaveStateQuietlyAsync(isVisible: false);
-        _allowClose = true;
-        Close();
+        // Defer closing work out of the Closing event so synchronous SQLite saves
+        // never trigger a re-entrant Close() while WPF is still unwinding InternalClose().
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Normal,
+            new Action(() => _ = DismissAndCloseAsync()));
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _isClosed = true;
         _saveTimer.Stop();
         ViewModel.Stop();
         ViewModel.Dispose();
+        _nativeWindow?.DetachFromDesktop();
         _stateStore.StateChanged -= OnExternalStateChanged;
         AppThemeManager.ThemeChanged -= OnThemeChanged;
         AppThemeManager.CrystalBoxTransparencyChanged -= OnCrystalBoxTransparencyChanged;

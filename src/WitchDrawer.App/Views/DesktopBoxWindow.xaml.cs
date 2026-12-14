@@ -65,6 +65,7 @@ public partial class DesktopBoxWindow : Window
     private bool _convertedAutoSizeForNativeResize;
     private bool _gridReflowQueued;
     private bool _manualWindowSizeLayoutResyncQueued;
+    private bool _sendToBottomQueued;
     private double _nativeMoveSizeStartWidth;
     private double _nativeMoveSizeStartHeight;
 
@@ -134,7 +135,22 @@ public partial class DesktopBoxWindow : Window
     public void QueueSendToBottom()
     {
         SendToBottom();
-        Dispatcher.BeginInvoke(new Action(SendToBottom), DispatcherPriority.ApplicationIdle);
+        if (_sendToBottomQueued || _forceClose || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        _sendToBottomQueued = true;
+        Dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                _sendToBottomQueued = false;
+                if (!_forceClose && IsVisible)
+                {
+                    SendToBottom();
+                }
+            }),
+            DispatcherPriority.ApplicationIdle);
     }
 
     internal void CloseDesktopActionsMenuIfOutside(nint clickedHandle)
@@ -1113,6 +1129,7 @@ public partial class DesktopBoxWindow : Window
     public void ForceClose()
     {
         _forceClose = true;
+        _nativeWindow?.DetachFromDesktop();
         Close();
     }
 
@@ -1147,6 +1164,7 @@ public partial class DesktopBoxWindow : Window
         ViewModel.LayoutSettings.PropertyChanged -= OnLayoutSettingsPropertyChanged;
         _source?.RemoveHook(WindowMessageHook);
         _source = null;
+        _nativeWindow?.DetachFromDesktop();
         _nativeWindow = null;
         _windowSizeChangedCallback = null;
         if (Application.Current is not null)
@@ -1341,25 +1359,8 @@ public partial class DesktopBoxWindow : Window
         ClearPendingIconDrag();
         ApplyThemeAppearance();
         WindowMotion.PopIn(this, 0.97, 140);
-        if (ViewModel.IsTodoBox || ViewModel.IsProjectBox || ViewModel.IsProjectFolder || ViewModel.IsNoteBox)
-        {
-            if (ViewModel.IsTodoBox)
-            {
-                TodoTitleTextBox.Focus();
-            }
-            else if (ViewModel.IsNoteBox && !ViewModel.IsNoteCollapsed)
-            {
-                NoteContentTextBox.Focus();
-            }
-            else if (ViewModel.IsProjectBox && ViewModel.AreProjectModulesExpanded)
-            {
-                ProjectIssueTitleTextBox.Focus();
-            }
-        }
-        else
-        {
-            ActiveItemsList.Focus();
-        }
+        // 桌面盒带 ShowActivated=False + WS_EX_NOACTIVATE，启动加载时不再强抢焦点，
+        // 避免多盒并行初始化时互相触发 Activated/Deactivated 引发反复沉底闪烁。
         QueueSendToBottom();
         QueueGridReflow();
     }

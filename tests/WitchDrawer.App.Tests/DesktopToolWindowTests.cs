@@ -24,4 +24,16 @@ public sealed class DesktopToolWindowTests
             expected,
             DesktopToolWindow.IsMinimizeSystemCommand(message, (nint)command));
     }
+
+    [Fact]
+    public void SendToBottomFlags_PreserveOwnerZOrderAndAvoidFrameRedraw()
+    {
+        const uint swpNoOwnerZOrder = 0x0200;
+        const uint swpFrameChanged = 0x0020;
+        const uint swpNoActivate = 0x0010;
+
+        Assert.NotEqual(0u, DesktopToolWindow.SendToBottomFlags & swpNoOwnerZOrder);
+        Assert.NotEqual(0u, DesktopToolWindow.SendToBottomFlags & swpNoActivate);
+        Assert.Equal(0u, DesktopToolWindow.SendToBottomFlags & swpFrameChanged);
+    }
 }

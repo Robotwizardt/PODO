@@ -186,7 +186,6 @@ public partial class App : Application
                 quickPanelHotKey,
                 paperTodoHost);
             await _mainWindow.InitializeWeeklyPlanAsync();
-            await _mainWindow.InitializeSystemMonitorWidgetAsync();
             _fileDialogAccessHost = new FileDialogAccessHost(
                 drawerService,
                 logger,
@@ -196,8 +195,16 @@ public partial class App : Application
 
             // 这些事件处理器是 async void：刷新期间的异常（如 SQLite 写入失败）会直接逃出
             // 成为进程级未处理异常，必须就地捕获记录。
+            // 启动阶段由下方显式串行刷新一次桌面收纳盒，避免 LoadAsync() 触发 BoxesChanged
+            // 与启动尾部 RefreshAsync() 并发抢跑导致收纳盒反复闪烁。
+            var isStartupInitializing = true;
             mainViewModel.BoxesChanged += async (_, _) =>
             {
+                if (isStartupInitializing)
+                {
+                    return;
+                }
+
                 await GuardRefreshAsync(
                     () => _desktopBoxManager.RefreshAsync(),
                     "RefreshAsync",
@@ -254,8 +261,11 @@ public partial class App : Application
                 _mainWindow.Show();
             }
             await mainViewModel.LoadAsync();
+            isStartupInitializing = false;
             await quickPanelViewModel.LoadAsync();
             await _desktopBoxManager.RefreshAsync();
+            await _fileDialogAccessHost.RefreshAsync();
+            await _mainWindow.InitializeSystemMonitorWidgetAsync();
         }
         catch (Exception exception)
         {

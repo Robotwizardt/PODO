@@ -22,9 +22,17 @@ public sealed class DesktopToolWindow
 
     private const uint SetWindowPositionNoSize = 0x0001;
     private const uint SetWindowPositionNoMove = 0x0002;
+    private const uint SetWindowPositionNoZOrder = 0x0004;
     private const uint SetWindowPositionNoActivate = 0x0010;
     private const uint SetWindowPositionFrameChanged = 0x0020;
+    private const uint SetWindowPositionNoOwnerZOrder = 0x0200;
     private const int ShowWithoutActivation = 4;
+
+    internal const uint SendToBottomFlags =
+        SetWindowPositionNoMove
+        | SetWindowPositionNoSize
+        | SetWindowPositionNoActivate
+        | SetWindowPositionNoOwnerZOrder;
 
     private static readonly nint WindowPositionTopMost = -1;
     private static readonly nint WindowPositionNotTopMost = -2;
@@ -69,6 +77,19 @@ public sealed class DesktopToolWindow
         extendedStyle |= ExtendedStyleToolWindow | ExtendedStyleNoActivate;
         extendedStyle &= ~ExtendedStyleAppWindow;
         SetWindowLongPtr(_handle, ExtendedStyleIndex, extendedStyle);
+        SetWindowPos(
+            _handle,
+            nint.Zero,
+            0,
+            0,
+            0,
+            0,
+            SetWindowPositionNoMove
+            | SetWindowPositionNoSize
+            | SetWindowPositionNoZOrder
+            | SetWindowPositionNoActivate
+            | SetWindowPositionNoOwnerZOrder
+            | SetWindowPositionFrameChanged);
 
         TryAttachToDesktop();
         SendToBottom();
@@ -126,6 +147,11 @@ public sealed class DesktopToolWindow
 
     public void SendToBottom()
     {
+        if (!IsAlive)
+        {
+            return;
+        }
+
         SetWindowPos(
             _handle,
             WindowPositionBottom,
@@ -133,10 +159,28 @@ public sealed class DesktopToolWindow
             0,
             0,
             0,
-            SetWindowPositionNoMove
-            | SetWindowPositionNoSize
-            | SetWindowPositionNoActivate
-            | SetWindowPositionFrameChanged);
+            SendToBottomFlags);
+    }
+
+    /// <summary>
+    /// Clears cross-process Shell desktop ownership before the HWND is destroyed,
+    /// avoiding synchronous cross-process owner teardown with Explorer.
+    /// </summary>
+    public void DetachFromDesktop()
+    {
+        _desktopOwner = nint.Zero;
+        if (!IsAlive)
+        {
+            return;
+        }
+
+        var targetOwner = _originalOwner != nint.Zero && IsWindow(_originalOwner)
+            ? _originalOwner
+            : nint.Zero;
+        if (GetWindow(_handle, GetWindowOwner) != targetOwner)
+        {
+            SetWindowLongPtr(_handle, WindowOwnerIndex, targetOwner);
+        }
     }
 
     /// <summary>

@@ -293,32 +293,31 @@ public sealed class DesktopBoxManager
                         }
                     });
 
-                    // 先创建句柄：OnSourceInitialized 里完成挂桌面 + 沉底，
-                    // 窗口首次可见时就已经在桌面层，不会先浮在最上层闪一帧再被压回。
+                    var shouldStartHidden =
+                        (box.Type == BoxType.Project
+                         && groupedProjectIds.Contains(box.Id)
+                         && !_openedGroupedProjectIds.Contains(box.Id))
+                        || (box.Type == BoxType.ProjectFolder
+                            && _temporarilyHiddenProjectFolderIds.Contains(box.Id));
+
+                    // 先创建句柄并加载内容：OnSourceInitialized 里完成挂桌面 + 沉底，
+                    // 内容就绪后再一次性显示，避免先空窗弹出、再隐藏或反复重排造成启动闪烁。
                     new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
-                    window.Show();
                     window.SetPositionLocked(isPositionLocked);
                     window.SetDesktopForeground(_desktopIsForeground);
-                    window.QueueSendToBottom();
-                    // Explorer may keep an owned desktop-layer window hidden when its
-                    // owner is restored during app startup. Restore without activation
-                    // after the initial show so the box is actually visible on launch.
-                    window.RestoreWithoutActivation();
                     await window.ViewModel.LoadAsync();
-                    if (box.Type == BoxType.Project
-                        && groupedProjectIds.Contains(box.Id)
-                        && !_openedGroupedProjectIds.Contains(box.Id))
+                    if (!shouldStartHidden)
                     {
-                        window.Hide();
+                        window.Show();
+                        // Explorer may keep an owned desktop-layer window hidden when its
+                        // owner is restored during app startup. Restore without activation
+                        // after the initial show so the box is actually visible on launch.
+                        window.RestoreWithoutActivation();
+                        window.QueueSendToBottom();
+                        // 首次布局的测量约束来自初始 HWND 尺寸，内容稳定后强制重测一次，
+                        // 否则窗口会一直停在错误的初始宽度（折叠抽屉盒封面两侧突出）。
+                        window.ResyncSizeToContent();
                     }
-                    else if (box.Type == BoxType.ProjectFolder
-                             && _temporarilyHiddenProjectFolderIds.Contains(box.Id))
-                    {
-                        window.Hide();
-                    }
-                    // 首次布局的测量约束来自初始 HWND 尺寸，内容稳定后强制重测一次，
-                    // 否则窗口会一直停在错误的初始宽度（折叠抽屉盒封面两侧突出）。
-                    window.ResyncSizeToContent();
                 }
                 else
                 {
@@ -364,8 +363,10 @@ public sealed class DesktopBoxManager
                     window.Hide();
                 }
 
-                window.SetDesktopForeground(_desktopIsForeground);
-                window.QueueSendToBottom();
+                if (window.IsVisible)
+                {
+                    window.SetDesktopForeground(_desktopIsForeground);
+                }
             }
 
             ResolveWindowOverlaps();

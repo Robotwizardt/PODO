@@ -55,7 +55,25 @@ public static class AppThemeManager
             ["WindowOverlayBrush"] = "#240F172A",
             ["ScrimBrush"] = "#300F172A",
             ["SwitchTrackOffBrush"] = "#380F172A",
-            ["SwitchThumbBrush"] = "#FFFFFFFF"
+            ["SwitchThumbBrush"] = "#FFFFFFFF",
+            ["MonitorSurfaceBrush"] = "#80FFFFFF",
+            ["MonitorDockSurfaceBrush"] = "#6EFFFFFF",
+            ["MonitorChassisBrush"] = "#99F6F9FD",
+            ["MonitorTileBrush"] = "#59FFFFFF",
+            ["MonitorChassisCellBrush"] = "#52FFFFFF",
+            ["MonitorCpuBrush"] = "#FF1D64EC",
+            ["MonitorRamBrush"] = "#FF6355E6",
+            ["MonitorRamSoftBrush"] = "#286355E6",
+            ["MonitorDiskBrush"] = "#FF0D9488",
+            ["MonitorDiskSoftBrush"] = "#280D9488",
+            ["MonitorWarnBrush"] = "#FFD97706",
+            ["MonitorWarnSoftBrush"] = "#2CD97706",
+            ["MonitorSignalRedBrush"] = "#FFDC2626",
+            ["MonitorTrackBrush"] = "#1E0F172A",
+            ["MonitorTickBrush"] = "#300F172A",
+            ["MonitorSegmentOnBrush"] = "#FF152033",
+            ["MonitorSegmentOffBrush"] = "#220F172A",
+            ["MonitorHoverCapsuleBrush"] = "#D6FFFFFF"
         };
 
     public static event EventHandler<AppTheme>? ThemeChanged;
@@ -128,7 +146,25 @@ public static class AppThemeManager
                 ("WindowOverlayBrush", "#4D080A0E"),
                 ("ScrimBrush", "#7A000000"),
                 ("SwitchTrackOffBrush", "#29FFFFFF"),
-                ("SwitchThumbBrush", "#FFF2F4F8"));
+                ("SwitchThumbBrush", "#FFF2F4F8"),
+                ("MonitorSurfaceBrush", "#CC14171E"),
+                ("MonitorDockSurfaceBrush", "#B8101319"),
+                ("MonitorChassisBrush", "#E613151A"),
+                ("MonitorTileBrush", "#0DFFFFFF"),
+                ("MonitorChassisCellBrush", "#0AFFFFFF"),
+                ("MonitorCpuBrush", "#FF53A8FF"),
+                ("MonitorRamBrush", "#FF9B8AFB"),
+                ("MonitorRamSoftBrush", "#2E9B8AFB"),
+                ("MonitorDiskBrush", "#FF2DD4BF"),
+                ("MonitorDiskSoftBrush", "#2B2DD4BF"),
+                ("MonitorWarnBrush", "#FFFBBF24"),
+                ("MonitorWarnSoftBrush", "#33FBBF24"),
+                ("MonitorSignalRedBrush", "#FFFF3B30"),
+                ("MonitorTrackBrush", "#1AFFFFFF"),
+                ("MonitorTickBrush", "#2EFFFFFF"),
+                ("MonitorSegmentOnBrush", "#FFE6ECF5"),
+                ("MonitorSegmentOffBrush", "#1AFFFFFF"),
+                ("MonitorHoverCapsuleBrush", "#EB151820"));
         }
         else if (theme == AppTheme.Crystal)
         {
@@ -173,7 +209,25 @@ public static class AppThemeManager
                 ("WindowOverlayBrush", "#240F172A"),
                 ("ScrimBrush", "#330F172A"),
                 ("SwitchTrackOffBrush", "#380F172A"),
-                ("SwitchThumbBrush", "#FFFFFFFF"));
+                ("SwitchThumbBrush", "#FFFFFFFF"),
+                ("MonitorSurfaceBrush", "#A3FFFFFF"),
+                ("MonitorDockSurfaceBrush", "#8CFFFFFF"),
+                ("MonitorChassisBrush", "#B8F6F9FD"),
+                ("MonitorTileBrush", "#66FFFFFF"),
+                ("MonitorChassisCellBrush", "#5CFFFFFF"),
+                ("MonitorCpuBrush", "#FF1D64EC"),
+                ("MonitorRamBrush", "#FF6355E6"),
+                ("MonitorRamSoftBrush", "#286355E6"),
+                ("MonitorDiskBrush", "#FF0D9488"),
+                ("MonitorDiskSoftBrush", "#280D9488"),
+                ("MonitorWarnBrush", "#FFD97706"),
+                ("MonitorWarnSoftBrush", "#2CD97706"),
+                ("MonitorSignalRedBrush", "#FFDC2626"),
+                ("MonitorTrackBrush", "#1E0F172A"),
+                ("MonitorTickBrush", "#300F172A"),
+                ("MonitorSegmentOnBrush", "#FF152033"),
+                ("MonitorSegmentOffBrush", "#220F172A"),
+                ("MonitorHoverCapsuleBrush", "#DEFFFFFF"));
         }
         else
         {
@@ -218,7 +272,25 @@ public static class AppThemeManager
                 ("WindowOverlayBrush", "#240F172A"),
                 ("ScrimBrush", "#380F172A"),
                 ("SwitchTrackOffBrush", "#2E0F172A"),
-                ("SwitchThumbBrush", "#FFFFFFFF"));
+                ("SwitchThumbBrush", "#FFFFFFFF"),
+                ("MonitorSurfaceBrush", "#E6FAFBFE"),
+                ("MonitorDockSurfaceBrush", "#D6FAFBFE"),
+                ("MonitorChassisBrush", "#F0F4F5F8"),
+                ("MonitorTileBrush", "#0B0F172A"),
+                ("MonitorChassisCellBrush", "#080F172A"),
+                ("MonitorCpuBrush", "#FF2563EB"),
+                ("MonitorRamBrush", "#FF6D5CE7"),
+                ("MonitorRamSoftBrush", "#246D5CE7"),
+                ("MonitorDiskBrush", "#FF0D9488"),
+                ("MonitorDiskSoftBrush", "#240D9488"),
+                ("MonitorWarnBrush", "#FFD97706"),
+                ("MonitorWarnSoftBrush", "#2AD97706"),
+                ("MonitorSignalRedBrush", "#FFE12D24"),
+                ("MonitorTrackBrush", "#180F172A"),
+                ("MonitorTickBrush", "#290F172A"),
+                ("MonitorSegmentOnBrush", "#FF1B2230"),
+                ("MonitorSegmentOffBrush", "#1C0F172A"),
+                ("MonitorHoverCapsuleBrush", "#F5FFFFFF"));
         }
 
         ThemeChanged?.Invoke(null, theme);
@@ -327,7 +399,25 @@ public static class AppThemeManager
             ("WindowOverlayBrush", SystemColors.WindowBrush),
             ("ScrimBrush", SystemColors.WindowBrush),
             ("SwitchTrackOffBrush", SystemColors.ControlBrush),
-            ("SwitchThumbBrush", SystemColors.WindowTextBrush));
+            ("SwitchThumbBrush", SystemColors.WindowTextBrush),
+            ("MonitorSurfaceBrush", SystemColors.ControlBrush),
+            ("MonitorDockSurfaceBrush", SystemColors.ControlBrush),
+            ("MonitorChassisBrush", SystemColors.WindowBrush),
+            ("MonitorTileBrush", SystemColors.ControlBrush),
+            ("MonitorChassisCellBrush", SystemColors.ControlBrush),
+            ("MonitorCpuBrush", SystemColors.HighlightBrush),
+            ("MonitorRamBrush", SystemColors.HighlightBrush),
+            ("MonitorRamSoftBrush", SystemColors.ControlBrush),
+            ("MonitorDiskBrush", SystemColors.HighlightBrush),
+            ("MonitorDiskSoftBrush", SystemColors.ControlBrush),
+            ("MonitorWarnBrush", SystemColors.HighlightBrush),
+            ("MonitorWarnSoftBrush", SystemColors.ControlBrush),
+            ("MonitorSignalRedBrush", SystemColors.HighlightBrush),
+            ("MonitorTrackBrush", SystemColors.GrayTextBrush),
+            ("MonitorTickBrush", SystemColors.GrayTextBrush),
+            ("MonitorSegmentOnBrush", SystemColors.HighlightBrush),
+            ("MonitorSegmentOffBrush", SystemColors.GrayTextBrush),
+            ("MonitorHoverCapsuleBrush", SystemColors.WindowBrush));
     }
 
     private static void ApplyColors(params (string Key, string Color)[] colors)

@@ -1,6 +1,7 @@
 <Window x:Class="WitchDrawer.App.Views.SystemMonitorWidgetWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:WitchDrawer.App.Controls"
         Title="系统监控"
         Icon="/PODO;component/Assets/app.png"
         SizeToContent="WidthAndHeight"
@@ -18,7 +19,7 @@
         <Style TargetType="{x:Type ContextMenu}" BasedOn="{StaticResource AppContextMenuStyle}" />
         <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource AppMenuItemStyle}" />
 
-        <Style x:Key="WidgetIconButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource GhostButtonStyle}">
+        <Style x:Key="HoverActionButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource GhostButtonStyle}">
             <Setter Property="Width" Value="22" />
             <Setter Property="Height" Value="22" />
             <Setter Property="MinWidth" Value="22" />
@@ -28,17 +29,219 @@
             <Setter Property="Focusable" Value="False" />
         </Style>
 
-        <Style x:Key="MetricBarStyle" TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource AppProgressBarStyle}">
-            <Setter Property="Height" Value="4" />
-            <Setter Property="Minimum" Value="0" />
-            <Setter Property="Maximum" Value="100" />
-            <Setter Property="Background" Value="{DynamicResource BorderBrushSoft}" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Style x:Key="CpuSparklineStyle" TargetType="{x:Type controls:SparklineGraph}">
+            <Setter Property="StrokeBrush" Value="{DynamicResource MonitorCpuBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCpuWarn}" Value="True">
+                    <Setter Property="StrokeBrush" Value="{DynamicResource MonitorWarnBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCpuHigh}" Value="True">
+                    <Setter Property="StrokeBrush" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CpuRingStyle" TargetType="{x:Type controls:RadialGaugeRing}">
+            <Setter Property="StrokeBrush" Value="{DynamicResource MonitorCpuBrush}" />
+            <Setter Property="TrackBrush" Value="{DynamicResource MonitorTrackBrush}" />
+            <Setter Property="TickBrush" Value="{DynamicResource MonitorTickBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCpuWarn}" Value="True">
+                    <Setter Property="StrokeBrush" Value="{DynamicResource MonitorWarnBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCpuHigh}" Value="True">
+                    <Setter Property="StrokeBrush" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="RamRingStyle" TargetType="{x:Type controls:RadialGaugeRing}">
+            <Setter Property="StrokeBrush" Value="{DynamicResource MonitorRamBrush}" />
+            <Setter Property="TrackBrush" Value="{DynamicResource MonitorTrackBrush}" />
+            <Setter Property="TickBrush" Value="{DynamicResource MonitorTickBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMemoryWarn}" Value="True">
+                    <Setter Property="StrokeBrush" Value="{DynamicResource MonitorWarnBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsMemoryHigh}" Value="True">
+                    <Setter Property="StrokeBrush" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="DiskRingStyle" TargetType="{x:Type controls:RadialGaugeRing}">
+            <Setter Property="StrokeBrush" Value="{DynamicResource MonitorDiskBrush}" />
+            <Setter Property="TrackBrush" Value="{DynamicResource MonitorTrackBrush}" />
+            <Setter Property="TickBrush" Value="{DynamicResource MonitorTickBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsDiskWarn}" Value="True">
+                    <Setter Property="StrokeBrush" Value="{DynamicResource MonitorWarnBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDiskHigh}" Value="True">
+                    <Setter Property="StrokeBrush" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CpuPulseDotStyle" TargetType="{x:Type Ellipse}">
+            <Setter Property="Fill" Value="{DynamicResource MonitorCpuBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCpuWarn}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource MonitorWarnBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCpuHigh}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CpuPrimaryNumberStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCpuHigh}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="InstrumentCpuNumberStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="FontFamily" Value="{DynamicResource AppMonoFontFamily}" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCpuHigh}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource MonitorSignalRedBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="InstrumentRamNumberStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="FontFamily" Value="{DynamicResource AppMonoFontFamily}" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMemoryHigh}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource MonitorSignalRedBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="RamLiquidFillStyle" TargetType="{x:Type controls:LiquidFillBackdrop}">
+            <Setter Property="FillBrush" Value="{DynamicResource MonitorRamSoftBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMemoryWarn}" Value="True">
+                    <Setter Property="FillBrush" Value="{DynamicResource MonitorWarnSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsMemoryHigh}" Value="True">
+                    <Setter Property="FillBrush" Value="{DynamicResource DangerSoftBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="DiskLiquidFillStyle" TargetType="{x:Type controls:LiquidFillBackdrop}">
+            <Setter Property="FillBrush" Value="{DynamicResource MonitorDiskSoftBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsDiskWarn}" Value="True">
+                    <Setter Property="FillBrush" Value="{DynamicResource MonitorWarnSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDiskHigh}" Value="True">
+                    <Setter Property="FillBrush" Value="{DynamicResource DangerSoftBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="BatteryStatusTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBatteryCharging}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource PositiveBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsBatteryLow}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="HudDrawerToggleButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushSoft}" />
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Root"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="0,0,19,19"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource MonitorTileBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
     <Window.ContextMenu>
         <ContextMenu>
+            <MenuItem Header="皮肤样式">
+                <MenuItem.Icon>
+                    <TextBlock Text="&#xE790;"
+                               FontFamily="{DynamicResource AppIconFontFamily}"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextMutedBrush}" />
+                </MenuItem.Icon>
+                <MenuItem Header="微透 Bento" Click="OnSelectBentoSkinClick">
+                    <MenuItem.Icon>
+                        <TextBlock Text="&#xE73E;"
+                                   FontFamily="{DynamicResource AppIconFontFamily}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   Visibility="{Binding IsBentoSkin, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="悬浮光环" Click="OnSelectHaloRingsSkinClick">
+                    <MenuItem.Icon>
+                        <TextBlock Text="&#xE73E;"
+                                   FontFamily="{DynamicResource AppIconFontFamily}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   Visibility="{Binding IsHaloRingsSkin, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="工业仪器" Click="OnSelectInstrumentSkinClick">
+                    <MenuItem.Icon>
+                        <TextBlock Text="&#xE73E;"
+                                   FontFamily="{DynamicResource AppIconFontFamily}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   Visibility="{Binding IsInstrumentSkin, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="灵动浮条" Click="OnSelectWaveHudSkinClick">
+                    <MenuItem.Icon>
+                        <TextBlock Text="&#xE73E;"
+                                   FontFamily="{DynamicResource AppIconFontFamily}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   Visibility="{Binding IsWaveHudSkin, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </MenuItem.Icon>
+                </MenuItem>
+            </MenuItem>
             <MenuItem Header="{Binding CompactMenuLabel}" Click="OnToggleCompactClick">
                 <MenuItem.Icon>
                     <TextBlock Text="{Binding CompactToggleGlyph}"
@@ -75,331 +278,1194 @@
         </ContextMenu>
     </Window.ContextMenu>
 
-    <Border Margin="6"
-            Background="{DynamicResource GlassSurfaceBrush}"
-            BorderBrush="{DynamicResource AcrylicStrokeBrush}"
-            BorderThickness="1"
-            CornerRadius="{DynamicResource WindowCornerRadius}">
-        <Grid>
-            <Border Margin="1"
-                    BorderBrush="{DynamicResource GlassHighlightBrush}"
-                    BorderThickness="0,1,0,0"
-                    CornerRadius="{DynamicResource WindowCornerRadius}"
-                    IsHitTestVisible="False"
-                    Opacity="0.30" />
+    <Grid x:Name="RootSurface" Margin="6" Background="Transparent">
+        <!-- ====================================================================== -->
+        <!-- SKIN A: 微透 Bento 遥测卡                                               -->
+        <!-- ====================================================================== -->
+        <Grid Visibility="{Binding IsBentoSkin, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <!-- Bento Standard -->
+            <Border Width="282"
+                    Padding="10"
+                    CornerRadius="20"
+                    Background="{DynamicResource MonitorSurfaceBrush}"
+                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding IsCompact, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                <Grid>
+                    <Border Margin="-9"
+                            BorderBrush="{DynamicResource GlassHighlightBrush}"
+                            BorderThickness="0,1,0,0"
+                            CornerRadius="19"
+                            IsHitTestVisible="False"
+                            Opacity="0.32" />
 
-            <!-- Standard Card Mode -->
-            <StackPanel Width="244"
-                        Margin="13,9,11,12"
-                        Visibility="{Binding IsCompact, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
-                <!-- Header -->
-                <Grid Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <!-- Top Hero CPU Card -->
+                        <Border Height="106"
+                                CornerRadius="13"
+                                Background="{DynamicResource MonitorTileBrush}"
+                                BorderBrush="{DynamicResource BorderBrushSoft}"
+                                BorderThickness="1"
+                                ClipToBounds="True"
+                                Margin="0,0,0,8">
+                            <Grid>
+                                <controls:SparklineGraph Values="{Binding CpuHistory}"
+                                                         Style="{StaticResource CpuSparklineStyle}"
+                                                         Height="54"
+                                                         VerticalAlignment="Bottom"
+                                                         StrokeThickness="2"
+                                                         FillTopOpacity="0.32"
+                                                         ShowFill="True"
+                                                         ShowEndDot="True"
+                                                         IsHitTestVisible="False" />
 
-                    <TextBlock Text="系统监控"
+                                <Grid Margin="12,10,12,0" VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="6"
+                                                 Height="6"
+                                                 Margin="0,0,6,0"
+                                                 Style="{StaticResource CpuPulseDotStyle}" />
+                                        <TextBlock Text="CPU"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Bottom">
+                                        <TextBlock Text="{Binding CpuNumberText}"
+                                                   Style="{StaticResource CpuPrimaryNumberStyle}"
+                                                   FontFamily="{DynamicResource AppDisplayFontFamily}"
+                                                   FontSize="30"
+                                                   FontWeight="SemiBold"
+                                                   LineHeight="30"
+                                                   LineStackingStrategy="BlockLineHeight"
+                                                   TextOptions.TextFormattingMode="Ideal" />
+                                        <TextBlock Text="%"
+                                                   FontSize="13.5"
+                                                   FontWeight="Medium"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Bottom"
+                                                   Margin="2,0,0,3" />
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Middle Twin Radial Ring Tiles -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- RAM Ring Tile -->
+                            <Border Grid.Column="0"
+                                    Padding="10,10,10,9"
+                                    CornerRadius="13"
+                                    Background="{DynamicResource MonitorTileBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushSoft}"
+                                    BorderThickness="1">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <Grid Width="68" Height="68">
+                                        <controls:RadialGaugeRing Value="{Binding MemoryPercent}"
+                                                                  Style="{StaticResource RamRingStyle}"
+                                                                  StrokeThickness="5.5" />
+                                        <StackPanel HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,2,0,0">
+                                            <TextBlock Text="{Binding MemoryPercentText}"
+                                                       FontFamily="{DynamicResource AppDisplayFontFamily}"
+                                                       FontSize="16"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       Typography.NumeralAlignment="Tabular"
+                                                       HorizontalAlignment="Center" />
+                                            <TextBlock Text="RAM"
+                                                       FontSize="9.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       Margin="0,1,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="{Binding MemoryCompactDetailText}"
+                                               FontSize="10.5"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               Typography.NumeralAlignment="Tabular"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Disk Ring Tile -->
+                            <Border Grid.Column="2"
+                                    Padding="10,10,10,9"
+                                    CornerRadius="13"
+                                    Background="{DynamicResource MonitorTileBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushSoft}"
+                                    BorderThickness="1">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <Grid Width="68" Height="68">
+                                        <controls:RadialGaugeRing Value="{Binding DiskPercent}"
+                                                                  Style="{StaticResource DiskRingStyle}"
+                                                                  StrokeThickness="5.5" />
+                                        <StackPanel HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,2,0,0">
+                                            <TextBlock Text="{Binding DiskPercentText}"
+                                                       FontFamily="{DynamicResource AppDisplayFontFamily}"
+                                                       FontSize="16"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       Typography.NumeralAlignment="Tabular"
+                                                       HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding DiskLabel}"
+                                                       FontSize="9.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       Margin="0,1,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="{Binding DiskFreeText}"
+                                               FontSize="10.5"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               Typography.NumeralAlignment="Tabular"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Bottom Network Pulse Tile -->
+                        <Border Padding="11,9"
+                                CornerRadius="13"
+                                Background="{DynamicResource MonitorTileBrush}"
+                                BorderBrush="{DynamicResource BorderBrushSoft}"
+                                BorderThickness="1"
+                                Margin="0,0,0,7">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <controls:NetworkEqualizerBars Grid.Column="0"
+                                                               Samples="{Binding NetworkHistory}"
+                                                               DownloadBrush="{DynamicResource MonitorCpuBrush}"
+                                                               UploadBrush="{DynamicResource PositiveBrush}"
+                                                               Height="26"
+                                                               Margin="0,0,12,0"
+                                                               VerticalAlignment="Center" />
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" MinWidth="88">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <TextBlock Text="↓ "
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource MonitorCpuBrush}" />
+                                        <TextBlock Text="{Binding DownloadSpeedText}"
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Typography.NumeralAlignment="Tabular" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
+                                        <TextBlock Text="↑ "
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PositiveBrush}" />
+                                        <TextBlock Text="{Binding UploadSpeedText}"
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Typography.NumeralAlignment="Tabular" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Quiet Meta Footer -->
+                        <Grid Margin="4,0,4,1">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="运行 " FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding UptimeText}"
+                                           FontSize="10.5"
+                                           FontWeight="Medium"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           Typography.NumeralAlignment="Tabular" />
+                            </StackPanel>
+                            <TextBlock HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       FontSize="10.5"
+                                       FontWeight="Medium"
+                                       Text="{Binding BatterySymbolText}"
+                                       Style="{StaticResource BatteryStatusTextStyle}"
+                                       Visibility="{Binding HasBattery, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Bento Compact Pill -->
+            <Border Height="38"
+                    Padding="13,0"
+                    CornerRadius="19"
+                    Background="{DynamicResource MonitorSurfaceBrush}"
+                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding IsCompact, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <controls:SparklineGraph Values="{Binding CpuShortHistory}"
+                                             Style="{StaticResource CpuSparklineStyle}"
+                                             Width="40"
+                                             Height="16"
+                                             StrokeThickness="1.7"
+                                             ShowFill="False"
+                                             ShowEndDot="False"
+                                             PaddingTop="2"
+                                             PaddingBottom="2"
+                                             Margin="0,0,8,0"
+                                             VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CpuPercentText}"
+                               Style="{StaticResource CpuPrimaryNumberStyle}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+
+                    <Border Width="1" Height="12" Margin="10,0" Background="{DynamicResource BorderBrushSoft}" />
+
+                    <Ellipse Width="6" Height="6" Margin="0,0,6,0" Fill="{DynamicResource MonitorRamBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding MemoryPercentText}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" />
+
+                    <Border Width="1" Height="12" Margin="10,0" Background="{DynamicResource BorderBrushSoft}" />
+
+                    <TextBlock Text="{Binding CompactDownloadText}"
                                FontSize="11.5"
                                FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextMutedBrush}"
+                               Foreground="{DynamicResource MonitorCpuBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CompactUploadText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PositiveBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               Margin="7,0,0,0"
                                VerticalAlignment="Center" />
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Click="OnToggleTopmostClick"
-                                ToolTip="{Binding TopmostToggleToolTip}"
-                                AutomationProperties.Name="切换临时置顶">
-                            <Button.Style>
-                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource WidgetIconButtonStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsTopmost}" Value="True">
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                                            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <TextBlock Text="&#xE718;" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="11" />
-                        </Button>
-                        <Button Click="OnToggleLockClick"
-                                Margin="2,0,0,0"
-                                ToolTip="{Binding LockToggleToolTip}"
-                                AutomationProperties.Name="切换位置锁定">
-                            <Button.Style>
-                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource WidgetIconButtonStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsLocked}" Value="True">
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                                            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <TextBlock Text="{Binding LockToggleGlyph}" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="11" />
-                        </Button>
-                        <Button Style="{StaticResource WidgetIconButtonStyle}"
-                                Click="OnToggleCompactClick"
-                                Margin="2,0,0,0"
-                                ToolTip="{Binding CompactToggleToolTip}"
-                                AutomationProperties.Name="切换紧凑横条">
-                            <TextBlock Text="{Binding CompactToggleGlyph}" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="11" />
-                        </Button>
-                        <Button Style="{StaticResource WidgetIconButtonStyle}"
-                                Click="OnCloseClick"
-                                Margin="2,0,0,0"
-                                ToolTip="隐藏挂件"
-                                AutomationProperties.Name="隐藏系统监控挂件">
-                            <TextBlock Text="&#xE8BB;" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="10" />
-                        </Button>
+                    <StackPanel Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding HasBattery, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Border Width="1" Height="12" Margin="10,0" Background="{DynamicResource BorderBrushSoft}" />
+                        <TextBlock Text="{Binding BatterySymbolText}"
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Style="{StaticResource BatteryStatusTextStyle}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ====================================================================== -->
+        <!-- SKIN B: 悬浮光环仪表盘                                                  -->
+        <!-- ====================================================================== -->
+        <Grid Visibility="{Binding IsHaloRingsSkin, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <!-- HaloRings Standard -->
+            <Border Width="314"
+                    Padding="15,17,15,13"
+                    CornerRadius="24"
+                    Background="{DynamicResource MonitorDockSurfaceBrush}"
+                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding IsCompact, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                <Grid>
+                    <Border Margin="-14,-16,-14,-12"
+                            BorderBrush="{DynamicResource GlassHighlightBrush}"
+                            BorderThickness="0,1,0,0"
+                            CornerRadius="23"
+                            IsHitTestVisible="False"
+                            Opacity="0.34" />
+
+                    <StackPanel>
+                        <Grid Margin="0,0,0,13">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- CPU Halo Dial -->
+                            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                                <Grid Width="86" Height="86">
+                                    <controls:RadialGaugeRing Value="{Binding CpuPercent}"
+                                                              Style="{StaticResource CpuRingStyle}"
+                                                              StrokeThickness="6"
+                                                              ShowTicks="True"
+                                                              ShowEndDot="True" />
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,0,4">
+                                        <TextBlock Text="{Binding CpuNumberText}"
+                                                   Style="{StaticResource CpuPrimaryNumberStyle}"
+                                                   FontFamily="{DynamicResource AppDisplayFontFamily}"
+                                                   FontSize="22"
+                                                   FontWeight="SemiBold"
+                                                   TextOptions.TextFormattingMode="Ideal" />
+                                        <TextBlock Text="%"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Bottom"
+                                                   Margin="1,0,0,3" />
+                                    </StackPanel>
+                                    <TextBlock Text="CPU"
+                                               FontSize="9.5"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Bottom"
+                                               Margin="0,0,0,4" />
+                                </Grid>
+                                <TextBlock Text="{Binding CpuStatusCaption}"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+
+                            <!-- RAM Halo Dial -->
+                            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                                <Grid Width="86" Height="86">
+                                    <controls:RadialGaugeRing Value="{Binding MemoryPercent}"
+                                                              Style="{StaticResource RamRingStyle}"
+                                                              StrokeThickness="6"
+                                                              ShowTicks="True"
+                                                              ShowEndDot="True" />
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,0,4">
+                                        <TextBlock Text="{Binding MemoryNumberText}"
+                                                   FontFamily="{DynamicResource AppDisplayFontFamily}"
+                                                   FontSize="22"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   TextOptions.TextFormattingMode="Ideal" />
+                                        <TextBlock Text="%"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Bottom"
+                                                   Margin="1,0,0,3" />
+                                    </StackPanel>
+                                    <TextBlock Text="RAM"
+                                               FontSize="9.5"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Bottom"
+                                               Margin="0,0,0,4" />
+                                </Grid>
+                                <TextBlock Text="{Binding MemoryCompactDetailText}"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+
+                            <!-- Disk Halo Dial -->
+                            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                                <Grid Width="86" Height="86">
+                                    <controls:RadialGaugeRing Value="{Binding DiskPercent}"
+                                                              Style="{StaticResource DiskRingStyle}"
+                                                              StrokeThickness="6"
+                                                              ShowTicks="True"
+                                                              ShowEndDot="True" />
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,0,4">
+                                        <TextBlock Text="{Binding DiskNumberText}"
+                                                   FontFamily="{DynamicResource AppDisplayFontFamily}"
+                                                   FontSize="22"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   TextOptions.TextFormattingMode="Ideal" />
+                                        <TextBlock Text="%"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Bottom"
+                                                   Margin="1,0,0,3" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding DiskLabel}"
+                                               FontSize="9.5"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Bottom"
+                                               Margin="0,0,0,4" />
+                                </Grid>
+                                <TextBlock Text="{Binding DiskFreeText}"
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Bottom Slim Strip -->
+                        <Border Padding="11,7"
+                                CornerRadius="13"
+                                Background="{DynamicResource MonitorTileBrush}"
+                                BorderBrush="{DynamicResource BorderBrushSoft}"
+                                BorderThickness="1">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="↓ " FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MonitorCpuBrush}" />
+                                    <TextBlock Text="{Binding DownloadSpeedText}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               Typography.NumeralAlignment="Tabular" />
+                                    <TextBlock Text="↑ " FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource PositiveBrush}" Margin="10,0,0,0" />
+                                    <TextBlock Text="{Binding UploadSpeedText}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               Typography.NumeralAlignment="Tabular" />
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding UptimeText}"
+                                               FontSize="10.5"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               Typography.NumeralAlignment="Tabular" />
+                                    <TextBlock Text="{Binding BatterySymbolText}"
+                                               FontSize="10.5"
+                                               Margin="8,0,0,0"
+                                               Style="{StaticResource BatteryStatusTextStyle}"
+                                               Visibility="{Binding HasBattery, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </Grid>
+            </Border>
 
-                <!-- CPU -->
-                <Grid Margin="0,0,0,4">
-                    <TextBlock Text="CPU" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+            <!-- HaloRings Compact Pill -->
+            <Border Height="42"
+                    Padding="11,0,14,0"
+                    CornerRadius="21"
+                    Background="{DynamicResource MonitorDockSurfaceBrush}"
+                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding IsCompact, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <controls:RadialGaugeRing Value="{Binding CpuPercent}"
+                                              Style="{StaticResource CpuRingStyle}"
+                                              Width="20"
+                                              Height="20"
+                                              StrokeThickness="2.8"
+                                              IsFullCircle="True"
+                                              Margin="0,0,5,0" />
                     <TextBlock Text="{Binding CpuPercentText}"
-                               HorizontalAlignment="Right"
-                               FontSize="12.5"
+                               Style="{StaticResource CpuPrimaryNumberStyle}"
+                               FontSize="11.5"
                                FontWeight="SemiBold"
-                               VerticalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="{x:Type TextBlock}">
-                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsCpuHigh}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
-                <ProgressBar Value="{Binding CpuPercent, Mode=OneWay}" Margin="0,0,0,10">
-                    <ProgressBar.Style>
-                        <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource MetricBarStyle}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsCpuHigh}" Value="True">
-                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ProgressBar.Style>
-                </ProgressBar>
-
-                <!-- Memory -->
-                <Grid Margin="0,0,0,4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="内存" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding MemoryDetailText}"
-                               FontSize="11"
-                               Foreground="{DynamicResource TextMutedBrush}"
-                               HorizontalAlignment="Right"
-                               Margin="0,0,8,0"
                                VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2"
-                               Text="{Binding MemoryPercentText}"
-                               FontSize="12.5"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="{x:Type TextBlock}">
-                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsMemoryHigh}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
-                <ProgressBar Value="{Binding MemoryPercent, Mode=OneWay}" Margin="0,0,0,10">
-                    <ProgressBar.Style>
-                        <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource MetricBarStyle}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsMemoryHigh}" Value="True">
-                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ProgressBar.Style>
-                </ProgressBar>
 
-                <!-- Disk -->
-                <Grid Margin="0,0,0,4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="磁盘 " FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding DiskLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                    <controls:RadialGaugeRing Value="{Binding MemoryPercent}"
+                                              Style="{StaticResource RamRingStyle}"
+                                              Width="20"
+                                              Height="20"
+                                              StrokeThickness="2.8"
+                                              IsFullCircle="True"
+                                              Margin="11,0,5,0" />
+                    <TextBlock Text="{Binding MemoryPercentText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" />
+
+                    <controls:RadialGaugeRing Value="{Binding DiskPercent}"
+                                              Style="{StaticResource DiskRingStyle}"
+                                              Width="20"
+                                              Height="20"
+                                              StrokeThickness="2.8"
+                                              IsFullCircle="True"
+                                              Margin="11,0,5,0" />
+                    <TextBlock Text="{Binding DiskPercentText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" />
+
+                    <Border Width="1" Height="13" Margin="10,0" Background="{DynamicResource BorderBrushSoft}" />
+
+                    <TextBlock Text="{Binding CompactDownloadText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource MonitorCpuBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ====================================================================== -->
+        <!-- SKIN C: 精密工业仪器（Nothing / Braun）                                  -->
+        <!-- ====================================================================== -->
+        <Grid Visibility="{Binding IsInstrumentSkin, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <!-- Instrument Standard -->
+            <Border Width="280"
+                    CornerRadius="16"
+                    Background="{DynamicResource MonitorChassisBrush}"
+                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                    BorderThickness="1"
+                    ClipToBounds="True"
+                    Visibility="{Binding IsCompact, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <!-- Hardware Status Strip -->
+                    <Border Padding="13,9"
+                            BorderBrush="{DynamicResource BorderBrushSoft}"
+                            BorderThickness="0,0,0,1">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="6"
+                                         Height="6"
+                                         Margin="0,0,7,0"
+                                         Fill="{DynamicResource MonitorSignalRedBrush}" />
+                                <TextBlock Text="{Binding UptimeMonoText}"
+                                           FontFamily="{DynamicResource AppMonoFontFamily}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           Typography.NumeralAlignment="Tabular" />
+                            </StackPanel>
+                            <TextBlock HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding BatteryInstrumentText}"
+                                       FontFamily="{DynamicResource AppMonoFontFamily}"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Style="{StaticResource BatteryStatusTextStyle}"
+                                       Visibility="{Binding HasBattery, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Segmented LED Matrix Rows -->
+                    <StackPanel Margin="13,12,13,13">
+                        <!-- CPU -->
+                        <Grid Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <TextBlock Text="CPU"
+                                           FontFamily="{DynamicResource AppMonoFontFamily}"
+                                           FontSize="10"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           VerticalAlignment="Bottom"
+                                           Margin="0,0,8,2" />
+                                <TextBlock Text="{Binding CpuPercentText}"
+                                           Style="{StaticResource InstrumentCpuNumberStyle}"
+                                           FontSize="20"
+                                           FontWeight="Bold"
+                                           LineHeight="20"
+                                           LineStackingStrategy="BlockLineHeight" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding CpuPeakText}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       FontFamily="{DynamicResource AppMonoFontFamily}"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Margin="0,0,0,2" />
+                        </Grid>
+                        <controls:SegmentedMeterBar Value="{Binding CpuPercent}"
+                                                    SegmentCount="20"
+                                                    SegmentGap="3"
+                                                    CornerRadius="1.5"
+                                                    Height="11"
+                                                    ActiveBrush="{DynamicResource MonitorSegmentOnBrush}"
+                                                    WarnBrush="{DynamicResource MonitorWarnBrush}"
+                                                    HighBrush="{DynamicResource MonitorSignalRedBrush}"
+                                                    InactiveBrush="{DynamicResource MonitorSegmentOffBrush}"
+                                                    Margin="0,0,0,12" />
+
+                        <!-- MEM -->
+                        <Grid Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <TextBlock Text="MEM"
+                                           FontFamily="{DynamicResource AppMonoFontFamily}"
+                                           FontSize="10"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           VerticalAlignment="Bottom"
+                                           Margin="0,0,8,2" />
+                                <TextBlock Text="{Binding MemoryPercentText}"
+                                           Style="{StaticResource InstrumentRamNumberStyle}"
+                                           FontSize="20"
+                                           FontWeight="Bold"
+                                           LineHeight="20"
+                                           LineStackingStrategy="BlockLineHeight" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding MemoryDetailText}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       FontFamily="{DynamicResource AppMonoFontFamily}"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Margin="0,0,0,2" />
+                        </Grid>
+                        <controls:SegmentedMeterBar Value="{Binding MemoryPercent}"
+                                                    SegmentCount="20"
+                                                    SegmentGap="3"
+                                                    CornerRadius="1.5"
+                                                    Height="11"
+                                                    ActiveBrush="{DynamicResource MonitorSegmentOnBrush}"
+                                                    WarnBrush="{DynamicResource MonitorWarnBrush}"
+                                                    HighBrush="{DynamicResource MonitorSignalRedBrush}"
+                                                    InactiveBrush="{DynamicResource MonitorSegmentOffBrush}"
+                                                    Margin="0,0,0,12" />
+
+                        <!-- DSK -->
+                        <Grid Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <TextBlock Text="DSK"
+                                           FontFamily="{DynamicResource AppMonoFontFamily}"
+                                           FontSize="10"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           VerticalAlignment="Bottom"
+                                           Margin="0,0,8,2" />
+                                <TextBlock Text="{Binding DiskPercentText}"
+                                           FontFamily="{DynamicResource AppMonoFontFamily}"
+                                           FontSize="20"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           LineHeight="20"
+                                           LineStackingStrategy="BlockLineHeight" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding DiskInstrumentDetailText}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       FontFamily="{DynamicResource AppMonoFontFamily}"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Margin="0,0,0,2" />
+                        </Grid>
+                        <controls:SegmentedMeterBar Value="{Binding DiskPercent}"
+                                                    SegmentCount="20"
+                                                    SegmentGap="3"
+                                                    CornerRadius="1.5"
+                                                    Height="11"
+                                                    ActiveBrush="{DynamicResource MonitorSegmentOnBrush}"
+                                                    WarnBrush="{DynamicResource MonitorWarnBrush}"
+                                                    HighBrush="{DynamicResource MonitorSignalRedBrush}"
+                                                    InactiveBrush="{DynamicResource MonitorSegmentOffBrush}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding DiskDetailText}"
-                               FontSize="11"
+
+                    <!-- Bottom Split RX / TX Bay -->
+                    <Border BorderBrush="{DynamicResource BorderBrushSoft}"
+                            BorderThickness="0,1,0,0"
+                            Background="{DynamicResource MonitorChassisCellBrush}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Margin="13,9,13,11">
+                                <Grid Margin="0,0,0,3">
+                                    <TextBlock Text="RX"
+                                               FontFamily="{DynamicResource AppMonoFontFamily}"
+                                               FontSize="9.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="↓"
+                                               HorizontalAlignment="Right"
+                                               FontFamily="{DynamicResource AppMonoFontFamily}"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource MonitorCpuBrush}" />
+                                </Grid>
+                                <TextBlock Text="{Binding DownloadSpeedText}"
+                                           FontFamily="{DynamicResource AppMonoFontFamily}"
+                                           FontSize="12.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Margin="0,0,0,5" />
+                                <controls:SegmentedMeterBar Value="{Binding DownloadLevelPercent}"
+                                                            SegmentCount="10"
+                                                            SegmentGap="2.5"
+                                                            CornerRadius="1"
+                                                            Height="5"
+                                                            UseThresholdZones="False"
+                                                            ActiveBrush="{DynamicResource MonitorCpuBrush}"
+                                                            InactiveBrush="{DynamicResource MonitorSegmentOffBrush}" />
+                            </StackPanel>
+
+                            <Border Grid.Column="1" Background="{DynamicResource BorderBrushSoft}" />
+
+                            <StackPanel Grid.Column="2" Margin="13,9,13,11">
+                                <Grid Margin="0,0,0,3">
+                                    <TextBlock Text="TX"
+                                               FontFamily="{DynamicResource AppMonoFontFamily}"
+                                               FontSize="9.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="↑"
+                                               HorizontalAlignment="Right"
+                                               FontFamily="{DynamicResource AppMonoFontFamily}"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource PositiveBrush}" />
+                                </Grid>
+                                <TextBlock Text="{Binding UploadSpeedText}"
+                                           FontFamily="{DynamicResource AppMonoFontFamily}"
+                                           FontSize="12.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Margin="0,0,0,5" />
+                                <controls:SegmentedMeterBar Value="{Binding UploadLevelPercent}"
+                                                            SegmentCount="10"
+                                                            SegmentGap="2.5"
+                                                            CornerRadius="1"
+                                                            Height="5"
+                                                            UseThresholdZones="False"
+                                                            ActiveBrush="{DynamicResource PositiveBrush}"
+                                                            InactiveBrush="{DynamicResource MonitorSegmentOffBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Instrument Compact Strip -->
+            <Border Height="36"
+                    Padding="12,0"
+                    CornerRadius="10"
+                    Background="{DynamicResource MonitorChassisBrush}"
+                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding IsCompact, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Margin="0,0,8,0" Fill="{DynamicResource MonitorSignalRedBrush}" />
+                    <TextBlock Text="CPU "
+                               FontFamily="{DynamicResource AppMonoFontFamily}"
+                               FontSize="10"
                                Foreground="{DynamicResource TextMutedBrush}"
-                               HorizontalAlignment="Right"
-                               Margin="0,0,8,0"
                                VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2"
-                               Text="{Binding DiskPercentText}"
-                               FontSize="12.5"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="{x:Type TextBlock}">
-                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsDiskHigh}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
-                <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}" Margin="0,0,0,11">
-                    <ProgressBar.Style>
-                        <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource MetricBarStyle}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsDiskHigh}" Value="True">
-                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ProgressBar.Style>
-                </ProgressBar>
+                    <TextBlock Text="{Binding CpuPercentText}"
+                               Style="{StaticResource InstrumentCpuNumberStyle}"
+                               FontSize="11.5"
+                               FontWeight="Bold"
+                               Margin="0,0,7,0"
+                               VerticalAlignment="Center" />
+                    <controls:SegmentedMeterBar Value="{Binding CpuPercent}"
+                                                SegmentCount="8"
+                                                SegmentGap="2"
+                                                CornerRadius="1"
+                                                Width="38"
+                                                Height="9"
+                                                ActiveBrush="{DynamicResource MonitorSegmentOnBrush}"
+                                                WarnBrush="{DynamicResource MonitorWarnBrush}"
+                                                HighBrush="{DynamicResource MonitorSignalRedBrush}"
+                                                InactiveBrush="{DynamicResource MonitorSegmentOffBrush}"
+                                                VerticalAlignment="Center" />
 
-                <!-- Network -->
-                <Grid Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Grid.Column="0"
-                            Margin="0,0,4,0"
-                            Padding="8,5"
-                            CornerRadius="7"
-                            Background="{DynamicResource GlassControlBrush}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="↓" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,5,0" />
-                            <TextBlock Text="{Binding DownloadSpeedText}" FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Column="1"
-                            Margin="4,0,0,0"
-                            Padding="8,5"
-                            CornerRadius="7"
-                            Background="{DynamicResource GlassControlBrush}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="↑" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource PositiveBrush}" Margin="0,0,5,0" />
-                            <TextBlock Text="{Binding UploadSpeedText}" FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
+                    <Border Width="1" Height="13" Margin="10,0" Background="{DynamicResource BorderBrushSoft}" />
 
-                <!-- Footer: Uptime & Battery -->
-                <Border BorderBrush="{DynamicResource BorderBrushSoft}"
-                        BorderThickness="0,1,0,0"
-                        Padding="0,8,0,0">
-                    <Grid>
+                    <TextBlock Text="MEM "
+                               FontFamily="{DynamicResource AppMonoFontFamily}"
+                               FontSize="10"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding MemoryPercentText}"
+                               Style="{StaticResource InstrumentRamNumberStyle}"
+                               FontSize="11.5"
+                               FontWeight="Bold"
+                               Margin="0,0,7,0"
+                               VerticalAlignment="Center" />
+                    <controls:SegmentedMeterBar Value="{Binding MemoryPercent}"
+                                                SegmentCount="8"
+                                                SegmentGap="2"
+                                                CornerRadius="1"
+                                                Width="38"
+                                                Height="9"
+                                                ActiveBrush="{DynamicResource MonitorSegmentOnBrush}"
+                                                WarnBrush="{DynamicResource MonitorWarnBrush}"
+                                                HighBrush="{DynamicResource MonitorSignalRedBrush}"
+                                                InactiveBrush="{DynamicResource MonitorSegmentOffBrush}"
+                                                VerticalAlignment="Center" />
+
+                    <Border Width="1" Height="13" Margin="10,0" Background="{DynamicResource BorderBrushSoft}" />
+
+                    <TextBlock Text="{Binding CompactDownloadText}"
+                               FontFamily="{DynamicResource AppMonoFontFamily}"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource MonitorCpuBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ====================================================================== -->
+        <!-- SKIN D: 灵动波形浮条 HUD                                                -->
+        <!-- ====================================================================== -->
+        <Grid Visibility="{Binding IsWaveHudSkin, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <!-- WaveHud Standard (Horizontal Island + Optional Trend Drawer) -->
+            <Border Width="388"
+                    CornerRadius="20"
+                    Background="{DynamicResource MonitorSurfaceBrush}"
+                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                    BorderThickness="1"
+                    ClipToBounds="True"
+                    Visibility="{Binding IsCompact, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <Grid MinHeight="78">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="122" />
+                            <ColumnDefinition Width="1" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition Width="116" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="运行 " FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
-                            <TextBlock Text="{Binding UptimeText}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                        <!-- Left Zone: CPU Hero over Live Wave -->
+                        <Grid Grid.Column="0" ClipToBounds="True">
+                            <controls:SparklineGraph Values="{Binding CpuShortHistory}"
+                                                     Style="{StaticResource CpuSparklineStyle}"
+                                                     StrokeThickness="1.5"
+                                                     FillTopOpacity="0.24"
+                                                     PaddingTop="18"
+                                                     PaddingBottom="2"
+                                                     ShowFill="True"
+                                                     ShowEndDot="False"
+                                                     Opacity="0.88"
+                                                     IsHitTestVisible="False" />
+                            <StackPanel Margin="14,10,10,10" VerticalAlignment="Center">
+                                <TextBlock Text="CPU"
+                                           FontSize="9.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                    <TextBlock Text="{Binding CpuNumberText}"
+                                               Style="{StaticResource CpuPrimaryNumberStyle}"
+                                               FontFamily="{DynamicResource AppDisplayFontFamily}"
+                                               FontSize="27"
+                                               FontWeight="SemiBold"
+                                               LineHeight="28"
+                                               LineStackingStrategy="BlockLineHeight"
+                                               TextOptions.TextFormattingMode="Ideal" />
+                                    <TextBlock Text="%"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               VerticalAlignment="Bottom"
+                                               Margin="1.5,0,0,3" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Grid.Column="1" Background="{DynamicResource BorderBrushSoft}" />
+
+                        <!-- Center Zone: Liquid-Fill Memory & Disk Pills -->
+                        <StackPanel Grid.Column="2" Margin="11,11" VerticalAlignment="Center">
+                            <Border Height="24"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MonitorTileBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushSoft}"
+                                    BorderThickness="1"
+                                    ClipToBounds="True"
+                                    Margin="0,0,0,7">
+                                <Grid>
+                                    <controls:LiquidFillBackdrop Value="{Binding MemoryPercent}"
+                                                                 Style="{StaticResource RamLiquidFillStyle}"
+                                                                 CornerRadius="7" />
+                                    <Grid Margin="8,0">
+                                        <TextBlock Text="MEM"
+                                                   FontSize="10.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding MemoryPercentText}"
+                                                   HorizontalAlignment="Right"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <Border Height="24"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MonitorTileBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushSoft}"
+                                    BorderThickness="1"
+                                    ClipToBounds="True">
+                                <Grid>
+                                    <controls:LiquidFillBackdrop Value="{Binding DiskPercent}"
+                                                                 Style="{StaticResource DiskLiquidFillStyle}"
+                                                                 CornerRadius="7" />
+                                    <Grid Margin="8,0">
+                                        <TextBlock Text="{Binding DiskLabel}"
+                                                   FontSize="10.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding DiskPercentText}"
+                                                   HorizontalAlignment="Right"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
                         </StackPanel>
-                        <StackPanel Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center"
-                                    Visibility="{Binding HasBattery, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="&#xE83F;"
-                                       FontFamily="{DynamicResource AppIconFontFamily}"
-                                       FontSize="11"
-                                       Margin="0,0,4,0"
-                                       VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="{x:Type TextBlock}">
-                                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsBatteryCharging}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource PositiveBrush}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsBatteryLow}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <TextBlock Text="{Binding BatteryText}"
-                                       FontSize="11"
-                                       FontWeight="Medium"
-                                       VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="{x:Type TextBlock}">
-                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsBatteryLow}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+
+                        <Border Grid.Column="3" Background="{DynamicResource BorderBrushSoft}" />
+
+                        <!-- Right Zone: Network + Inline Meta -->
+                        <StackPanel Grid.Column="4" Margin="11,10,12,9" VerticalAlignment="Center">
+                            <Grid Margin="0,0,0,3">
+                                <TextBlock Text="↓" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MonitorCpuBrush}" />
+                                <TextBlock Text="{Binding DownloadSpeedText}"
+                                           HorizontalAlignment="Right"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           Typography.NumeralAlignment="Tabular" />
+                            </Grid>
+                            <Grid Margin="0,0,0,5">
+                                <TextBlock Text="↑" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource PositiveBrush}" />
+                                <TextBlock Text="{Binding UploadSpeedText}"
+                                           HorizontalAlignment="Right"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           Typography.NumeralAlignment="Tabular" />
+                            </Grid>
+                            <Border BorderBrush="{DynamicResource BorderBrushSoft}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,4,0,0">
+                                <Grid>
+                                    <TextBlock Text="{Binding UptimeText}"
+                                               FontSize="9.5"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               Typography.NumeralAlignment="Tabular" />
+                                    <TextBlock Text="{Binding BatterySymbolText}"
+                                               HorizontalAlignment="Right"
+                                               FontSize="9.5"
+                                               Style="{StaticResource BatteryStatusTextStyle}"
+                                               Visibility="{Binding HasBattery, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </Grid>
+                            </Border>
                         </StackPanel>
                     </Grid>
-                </Border>
-            </StackPanel>
 
-            <!-- Compact Bar Mode -->
-            <StackPanel Orientation="Horizontal"
-                        Margin="12,6,8,6"
-                        VerticalAlignment="Center"
-                        Visibility="{Binding IsCompact, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <TextBlock Text="CPU " FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding CpuPercentText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                    <!-- Optional Expanded 60s Trend Drawer -->
+                    <Border Background="{DynamicResource MonitorTileBrush}"
+                            BorderBrush="{DynamicResource BorderBrushSoft}"
+                            BorderThickness="0,1,0,0"
+                            Padding="13,9,13,11"
+                            Visibility="{Binding IsHudDrawerExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="5" Height="5" Fill="{DynamicResource MonitorCpuBrush}" Margin="0,0,5,0" />
+                                    <TextBlock Text="CPU" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <Ellipse Width="5" Height="5" Fill="{DynamicResource MonitorRamBrush}" Margin="10,0,5,0" />
+                                    <TextBlock Text="内存趋势" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding HudDrawerMetaText}"
+                                           HorizontalAlignment="Right"
+                                           FontSize="10"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           Typography.NumeralAlignment="Tabular" />
+                            </Grid>
 
-                <Border Width="1" Height="11" Margin="9,0" Background="{DynamicResource BorderBrushSoft}" VerticalAlignment="Center" />
+                            <controls:SparklineGraph Values="{Binding CpuHistory}"
+                                                     SecondaryValues="{Binding MemoryHistory}"
+                                                     Style="{StaticResource CpuSparklineStyle}"
+                                                     SecondaryStrokeBrush="{DynamicResource MonitorRamBrush}"
+                                                     GridLineBrush="{DynamicResource BorderBrushSoft}"
+                                                     ShowMidGridLine="True"
+                                                     ShowFill="True"
+                                                     FillTopOpacity="0.24"
+                                                     ShowEndDot="True"
+                                                     StrokeThickness="1.9"
+                                                     Height="52" />
+                        </StackPanel>
+                    </Border>
 
-                <TextBlock Text="内存 " FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding MemoryPercentText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-
-                <Border Width="1" Height="11" Margin="9,0" Background="{DynamicResource BorderBrushSoft}" VerticalAlignment="Center" />
-
-                <TextBlock Text="{Binding CompactNetworkText}" FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-
-                <StackPanel Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Visibility="{Binding HasBattery, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Border Width="1" Height="11" Margin="9,0" Background="{DynamicResource BorderBrushSoft}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding BatteryCompactText}" FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource HudDrawerToggleButtonStyle}"
+                            Content="{Binding HudDrawerToggleLabel}"
+                            Click="OnToggleHudDrawerClick"
+                            AutomationProperties.Name="展开或收起趋势波纹" />
                 </StackPanel>
+            </Border>
 
-                <Button Style="{StaticResource WidgetIconButtonStyle}"
+            <!-- WaveHud Compact Pill -->
+            <Border Height="36"
+                    Padding="13,0"
+                    CornerRadius="18"
+                    Background="{DynamicResource MonitorSurfaceBrush}"
+                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding IsCompact, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Margin="0,0,7,0" Style="{StaticResource CpuPulseDotStyle}" />
+                    <TextBlock Text="CPU " FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CpuPercentText}"
+                               Style="{StaticResource CpuPrimaryNumberStyle}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+
+                    <Border Width="1" Height="11" Margin="9,0" Background="{DynamicResource BorderBrushSoft}" />
+
+                    <TextBlock Text="MEM " FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding MemoryPercentText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" />
+
+                    <Border Width="1" Height="11" Margin="9,0" Background="{DynamicResource BorderBrushSoft}" />
+
+                    <TextBlock Text="{Binding CompactDownloadText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource MonitorCpuBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CompactUploadText}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PositiveBrush}"
+                               Typography.NumeralAlignment="Tabular"
+                               Margin="7,0,0,0"
+                               VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding HasBattery, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Border Width="1" Height="11" Margin="9,0" Background="{DynamicResource BorderBrushSoft}" />
+                        <TextBlock Text="{Binding BatterySymbolText}"
+                                   FontSize="11"
+                                   Style="{StaticResource BatteryStatusTextStyle}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ====================================================================== -->
+        <!-- Hover-Reveal Floating Control Capsule                                   -->
+        <!-- ====================================================================== -->
+        <Border HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="0,7,7,0"
+                Padding="3"
+                CornerRadius="13"
+                Background="{DynamicResource MonitorHoverCapsuleBrush}"
+                BorderBrush="{DynamicResource AcrylicStrokeBrush}"
+                BorderThickness="1"
+                Panel.ZIndex="20">
+            <Border.Style>
+                <Style TargetType="{x:Type Border}">
+                    <Setter Property="Opacity" Value="0" />
+                    <Setter Property="IsHitTestVisible" Value="False" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=RootSurface}" Value="True">
+                            <Setter Property="Opacity" Value="1" />
+                            <Setter Property="IsHitTestVisible" Value="True" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource HoverActionButtonStyle}"
+                        Click="OnCycleSkinClick"
+                        ToolTip="{Binding CycleSkinToolTip}"
+                        AutomationProperties.Name="切换监控皮肤">
+                    <TextBlock Text="&#xE790;" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="11" />
+                </Button>
+                <Button Click="OnToggleTopmostClick"
+                        Margin="1,0,0,0"
+                        ToolTip="{Binding TopmostToggleToolTip}"
+                        AutomationProperties.Name="切换临时置顶">
+                    <Button.Style>
+                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource HoverActionButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsTopmost}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <TextBlock Text="&#xE718;" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="11" />
+                </Button>
+                <Button Click="OnToggleLockClick"
+                        Margin="1,0,0,0"
+                        ToolTip="{Binding LockToggleToolTip}"
+                        AutomationProperties.Name="切换位置锁定">
+                    <Button.Style>
+                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource HoverActionButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLocked}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <TextBlock Text="{Binding LockToggleGlyph}" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="11" />
+                </Button>
+                <Button Style="{StaticResource HoverActionButtonStyle}"
                         Click="OnToggleCompactClick"
-                        Margin="8,0,0,0"
+                        Margin="1,0,0,0"
                         ToolTip="{Binding CompactToggleToolTip}"
-                        AutomationProperties.Name="展开标准卡片">
+                        AutomationProperties.Name="切换紧凑视图">
                     <TextBlock Text="{Binding CompactToggleGlyph}" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="11" />
                 </Button>
-                <Button Style="{StaticResource WidgetIconButtonStyle}"
+                <Button Style="{StaticResource HoverActionButtonStyle}"
                         Click="OnCloseClick"
-                        Margin="2,0,0,0"
+                        Margin="1,0,0,0"
                         ToolTip="隐藏挂件"
                         AutomationProperties.Name="隐藏系统监控挂件">
                     <TextBlock Text="&#xE8BB;" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="10" />
                 </Button>
             </StackPanel>
-        </Grid>
-    </Border>
+        </Border>
+    </Grid>
 </Window>

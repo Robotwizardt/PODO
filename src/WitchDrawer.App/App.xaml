@@ -16,6 +16,7 @@
              desktop boxes and transient surfaces keep the same visual rhythm. -->
         <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
         <FontFamily x:Key="AppDisplayFontFamily">Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
+        <FontFamily x:Key="AppMonoFontFamily">Cascadia Mono, Consolas, Segoe UI</FontFamily>
         <FontFamily x:Key="AppIconFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
         <CornerRadius x:Key="WindowCornerRadius">14</CornerRadius>
         <CornerRadius x:Key="SurfaceCornerRadius">10</CornerRadius>
@@ -85,6 +86,24 @@
         <SolidColorBrush x:Key="ControlCenterSurfaceBrush" Color="#E014161A" />
         <SolidColorBrush x:Key="SwitchTrackOffBrush" Color="#29FFFFFF" />
         <SolidColorBrush x:Key="SwitchThumbBrush" Color="#FFF2F4F8" />
+        <SolidColorBrush x:Key="MonitorSurfaceBrush" Color="#CC14171E" />
+        <SolidColorBrush x:Key="MonitorDockSurfaceBrush" Color="#B8101319" />
+        <SolidColorBrush x:Key="MonitorChassisBrush" Color="#E613151A" />
+        <SolidColorBrush x:Key="MonitorTileBrush" Color="#0DFFFFFF" />
+        <SolidColorBrush x:Key="MonitorChassisCellBrush" Color="#0AFFFFFF" />
+        <SolidColorBrush x:Key="MonitorCpuBrush" Color="#FF53A8FF" />
+        <SolidColorBrush x:Key="MonitorRamBrush" Color="#FF9B8AFB" />
+        <SolidColorBrush x:Key="MonitorRamSoftBrush" Color="#2E9B8AFB" />
+        <SolidColorBrush x:Key="MonitorDiskBrush" Color="#FF2DD4BF" />
+        <SolidColorBrush x:Key="MonitorDiskSoftBrush" Color="#2B2DD4BF" />
+        <SolidColorBrush x:Key="MonitorWarnBrush" Color="#FFFBBF24" />
+        <SolidColorBrush x:Key="MonitorWarnSoftBrush" Color="#33FBBF24" />
+        <SolidColorBrush x:Key="MonitorSignalRedBrush" Color="#FFFF3B30" />
+        <SolidColorBrush x:Key="MonitorTrackBrush" Color="#1AFFFFFF" />
+        <SolidColorBrush x:Key="MonitorTickBrush" Color="#2EFFFFFF" />
+        <SolidColorBrush x:Key="MonitorSegmentOnBrush" Color="#FFE6ECF5" />
+        <SolidColorBrush x:Key="MonitorSegmentOffBrush" Color="#1AFFFFFF" />
+        <SolidColorBrush x:Key="MonitorHoverCapsuleBrush" Color="#EB151820" />
 
         <!-- A focus adorner remains visible even when a control supplies a custom template. -->
         <Style x:Key="AppFocusVisualStyle" TargetType="{x:Type Control}">

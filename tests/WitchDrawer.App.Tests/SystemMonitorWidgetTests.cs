@@ -1,4 +1,5 @@
 using System.IO;
+using WitchDrawer.App.Controls;
 using WitchDrawer.App.Infrastructure;
 using WitchDrawer.App.ViewModels;
 using WitchDrawer.Core;
@@ -89,22 +90,85 @@ public sealed class SystemMonitorWidgetTests
             IsBatteryCharging: false));
 
         Assert.Equal("88%", vm.CpuPercentText);
+        Assert.Equal("88", vm.CpuNumberText);
         Assert.True(vm.IsCpuHigh);
+        Assert.False(vm.IsCpuWarn);
         Assert.Equal("90%", vm.MemoryPercentText);
         Assert.Equal("28.0 GB / 32.0 GB", vm.MemoryDetailText);
+        Assert.Equal("28.0 / 32G", vm.MemoryCompactDetailText);
         Assert.True(vm.IsMemoryHigh);
         Assert.Equal("1.5 MB/s", vm.DownloadSpeedText);
         Assert.Equal("256 KB/s", vm.UploadSpeedText);
         Assert.Equal("↓1.5M ↑256K", vm.CompactNetworkText);
         Assert.Equal("91%", vm.DiskPercentText);
+        Assert.Equal("50.0G 可用", vm.DiskFreeText);
         Assert.True(vm.IsDiskHigh);
         Assert.Equal("5h 22m", vm.UptimeText);
+        Assert.Equal("UP 05:22", vm.UptimeMonoText);
         Assert.False(vm.HasBattery);
         Assert.Equal(string.Empty, vm.BatteryText);
+        Assert.Equal(string.Empty, vm.BatteryInstrumentText);
     }
 
     [Fact]
-    public async Task StateStore_PersistsAndNormalizesState()
+    public void ViewModelHistoryAndSkins_TrackRollingSeriesAndCycleSkins()
+    {
+        using var vm = new SystemMonitorWidgetViewModel(() => throw new InvalidOperationException());
+        const ulong gb = 1024UL * 1024UL * 1024UL;
+
+        Assert.Equal(SystemMonitorSkin.Bento, vm.Skin);
+        Assert.True(vm.IsBentoSkin);
+
+        vm.CycleNextSkin();
+        Assert.Equal(SystemMonitorSkin.HaloRings, vm.Skin);
+        Assert.True(vm.IsHaloRingsSkin);
+
+        vm.CycleNextSkin();
+        Assert.Equal(SystemMonitorSkin.Instrument, vm.Skin);
+        Assert.True(vm.IsInstrumentSkin);
+
+        vm.CycleNextSkin();
+        Assert.Equal(SystemMonitorSkin.WaveHud, vm.Skin);
+        Assert.True(vm.IsWaveHudSkin);
+
+        vm.CycleNextSkin();
+        Assert.Equal(SystemMonitorSkin.Bento, vm.Skin);
+
+        Assert.False(vm.IsHudDrawerExpanded);
+        vm.IsHudDrawerExpanded = true;
+        Assert.Contains("收起", vm.HudDrawerToggleLabel);
+
+        vm.ApplySnapshot(new SystemMetricsSnapshot(
+            CpuPercent: 78.0,
+            MemoryPercent: 60.0,
+            MemoryUsedBytes: 19UL * gb,
+            MemoryTotalBytes: 32UL * gb,
+            NetworkDownloadBytesPerSecond: 4.0 * 1024 * 1024,
+            NetworkUploadBytesPerSecond: 512 * 1024,
+            SystemDriveLabel: "C:",
+            DiskPercent: 55.0,
+            DiskUsedBytes: 275L * (long)gb,
+            DiskTotalBytes: 500L * (long)gb,
+            Uptime: new TimeSpan(2, 5, 0),
+            HasBattery: true,
+            BatteryPercent: 84,
+            IsBatteryCharging: true));
+
+        Assert.True(vm.IsCpuWarn);
+        Assert.False(vm.IsCpuHigh);
+        Assert.Equal(SystemMonitorWidgetViewModel.HistoryCapacity, vm.CpuHistory.Count);
+        Assert.Equal(SystemMonitorWidgetViewModel.ShortHistoryCapacity, vm.CpuShortHistory.Count);
+        Assert.Equal(SystemMonitorWidgetViewModel.HistoryCapacity, vm.MemoryHistory.Count);
+        Assert.Equal(SystemMonitorWidgetViewModel.NetworkHistoryCapacity, vm.NetworkHistory.Count);
+        Assert.Equal(78.0, vm.CpuHistory[^1], precision: 3);
+        Assert.Equal("PEAK 78%", vm.CpuPeakText);
+        Assert.Equal("BAT 84% CHG", vm.BatteryInstrumentText);
+        Assert.Equal("84%⚡", vm.BatterySymbolText);
+        Assert.True(vm.DownloadLevelPercent > vm.UploadLevelPercent);
+    }
+
+    [Fact]
+    public async Task StateStore_PersistsSkinsAndHandlesLegacyJson()
     {
         var root = Path.Combine(Path.GetTempPath(), "PODO-SystemMonitor-Tests", Guid.NewGuid().ToString("N"));
         try
@@ -124,16 +188,32 @@ public sealed class SystemMonitorWidgetTests
                 Top: 48,
                 IsLocked: true,
                 IsCompact: true,
-                IsTopmost: false);
+                IsTopmost: false,
+                Skin: SystemMonitorSkin.Instrument,
+                IsHudDrawerExpanded: true);
             await store.SaveAsync(expected);
 
             var reloaded = await store.LoadAsync();
             Assert.Equal(expected, reloaded);
 
+            // Legacy v1.4.0 JSON without skin or isHudDrawerExpanded fields upgrades smoothly to Bento.
+            await drawerService.SetSettingAsync(
+                SystemMonitorWidgetStateStore.SettingKey,
+                """{"isVisible":true,"left":640,"top":120,"isLocked":false,"isCompact":true,"isTopmost":true}""");
+            var legacyLoaded = await store.LoadAsync();
+            Assert.True(legacyLoaded.IsVisible);
+            Assert.Equal(640, legacyLoaded.Left);
+            Assert.Equal(120, legacyLoaded.Top);
+            Assert.True(legacyLoaded.IsCompact);
+            Assert.True(legacyLoaded.IsTopmost);
+            Assert.Equal(SystemMonitorSkin.Bento, legacyLoaded.Skin);
+            Assert.False(legacyLoaded.IsHudDrawerExpanded);
+
             var invalid = SystemMonitorWidgetStateStore.Normalize(
-                new SystemMonitorWidgetState(true, double.NaN, 100, false, false, false));
+                new SystemMonitorWidgetState(true, double.NaN, 100, false, false, false, (SystemMonitorSkin)99, false));
             Assert.Null(invalid.Left);
             Assert.Null(invalid.Top);
+            Assert.Equal(SystemMonitorSkin.Bento, invalid.Skin);
         }
         finally
         {
@@ -142,5 +222,28 @@ public sealed class SystemMonitorWidgetTests
                 Directory.Delete(root, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void TelemetryVisualHelpers_ComputeGeometryAndSegmentCounts()
+    {
+        var pts = SparklineGraph.ComputeSeriesPoints([0, 50, 100], width: 100, height: 50, paddingTop: 5, paddingBottom: 5);
+        Assert.Equal(3, pts.Length);
+        Assert.Equal(0, pts[0].X, precision: 3);
+        Assert.Equal(50, pts[1].X, precision: 3);
+        Assert.Equal(100, pts[2].X, precision: 3);
+        Assert.True(pts[0].Y > pts[1].Y && pts[1].Y > pts[2].Y);
+
+        var rightPoint = RadialGaugeRing.PointOnCircle(50, 50, 20, 0);
+        Assert.Equal(70, rightPoint.X, precision: 3);
+        Assert.Equal(50, rightPoint.Y, precision: 3);
+
+        Assert.Equal(0, SegmentedMeterBar.ComputeLitSegmentCount(0, 20));
+        Assert.Equal(10, SegmentedMeterBar.ComputeLitSegmentCount(50, 20));
+        Assert.Equal(20, SegmentedMeterBar.ComputeLitSegmentCount(120, 20));
+
+        Assert.Equal(0.0, SystemMonitorWidgetViewModel.ComputeNetworkLevel(0));
+        Assert.True(SystemMonitorWidgetViewModel.ComputeNetworkLevel(1024 * 1024) > 0.5);
+        Assert.Equal(1.0, SystemMonitorWidgetViewModel.ComputeNetworkLevel(100.0 * 1024 * 1024));
     }
 }

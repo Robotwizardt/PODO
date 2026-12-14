@@ -58,6 +58,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _isFileDialogAccessEnabled = true;
     private int _fileDialogAccessBlacklistCount;
     private bool _isSystemMonitorVisible;
+    private SystemMonitorSkin _systemMonitorSkin = SystemMonitorSkin.Bento;
     private bool _areDesktopIconsHidden;
     private string _updateStatusText = string.Empty;
     private bool _isCheckingUpdate;
@@ -98,6 +99,7 @@ public sealed class MainViewModel : ObservableObject
         _systemMonitorWidgetStateStore.StateChanged += (_, state) =>
         {
             IsSystemMonitorVisible = state.IsVisible;
+            SystemMonitorSkin = state.Skin;
         };
         _confirmItemDeletion = confirmItemDeletion ?? (_ => true);
         if (_fileDialogAccessSettings is not null)
@@ -165,6 +167,10 @@ public sealed class MainViewModel : ObservableObject
         ClearFileDialogAccessBlacklistCommand = new AsyncRelayCommand(
             ClearFileDialogAccessBlacklistAsync);
         ToggleSystemMonitorCommand = new AsyncRelayCommand(ToggleSystemMonitorAsync);
+        SelectBentoMonitorSkinCommand = new AsyncRelayCommand(() => SelectSystemMonitorSkinAsync(SystemMonitorSkin.Bento));
+        SelectHaloRingsMonitorSkinCommand = new AsyncRelayCommand(() => SelectSystemMonitorSkinAsync(SystemMonitorSkin.HaloRings));
+        SelectInstrumentMonitorSkinCommand = new AsyncRelayCommand(() => SelectSystemMonitorSkinAsync(SystemMonitorSkin.Instrument));
+        SelectWaveHudMonitorSkinCommand = new AsyncRelayCommand(() => SelectSystemMonitorSkinAsync(SystemMonitorSkin.WaveHud));
         ToggleDesktopIconsCommand = new AsyncRelayCommand(ToggleDesktopIconsAsync);
         CheckForUpdateCommand = new AsyncRelayCommand(CheckForUpdateAsync);
         ShowDashboardCommand = new RelayCommand(() =>
@@ -284,6 +290,14 @@ public sealed class MainViewModel : ObservableObject
     public IAsyncRelayCommand ClearFileDialogAccessBlacklistCommand { get; }
 
     public IAsyncRelayCommand ToggleSystemMonitorCommand { get; }
+
+    public IAsyncRelayCommand SelectBentoMonitorSkinCommand { get; }
+
+    public IAsyncRelayCommand SelectHaloRingsMonitorSkinCommand { get; }
+
+    public IAsyncRelayCommand SelectInstrumentMonitorSkinCommand { get; }
+
+    public IAsyncRelayCommand SelectWaveHudMonitorSkinCommand { get; }
 
     public IAsyncRelayCommand ToggleDesktopIconsCommand { get; }
 
@@ -546,6 +560,30 @@ public sealed class MainViewModel : ObservableObject
         private set => SetProperty(ref _isSystemMonitorVisible, value);
     }
 
+    public SystemMonitorSkin SystemMonitorSkin
+    {
+        get => _systemMonitorSkin;
+        private set
+        {
+            var normalized = Enum.IsDefined(value) ? value : SystemMonitorSkin.Bento;
+            if (SetProperty(ref _systemMonitorSkin, normalized))
+            {
+                OnPropertyChanged(nameof(IsBentoMonitorSkin));
+                OnPropertyChanged(nameof(IsHaloRingsMonitorSkin));
+                OnPropertyChanged(nameof(IsInstrumentMonitorSkin));
+                OnPropertyChanged(nameof(IsWaveHudMonitorSkin));
+            }
+        }
+    }
+
+    public bool IsBentoMonitorSkin => SystemMonitorSkin == SystemMonitorSkin.Bento;
+
+    public bool IsHaloRingsMonitorSkin => SystemMonitorSkin == SystemMonitorSkin.HaloRings;
+
+    public bool IsInstrumentMonitorSkin => SystemMonitorSkin == SystemMonitorSkin.Instrument;
+
+    public bool IsWaveHudMonitorSkin => SystemMonitorSkin == SystemMonitorSkin.WaveHud;
+
     public bool AreDesktopIconsHidden
     {
         get => _areDesktopIconsHidden;
@@ -633,6 +671,7 @@ public sealed class MainViewModel : ObservableObject
             }
             var monitorState = await _systemMonitorWidgetStateStore.LoadAsync();
             IsSystemMonitorVisible = monitorState.IsVisible;
+            SystemMonitorSkin = monitorState.Skin;
             AreDesktopIconsHidden = DesktopIconVisibility.IsHidden();
             await RestoreCrystalBoxTransparencyAsync();
 
@@ -1718,6 +1757,28 @@ public sealed class MainViewModel : ObservableObject
         {
             _logger.Error(exception, "Failed to toggle system monitor widget.");
             StatusText = "无法更新系统监控挂件状态";
+        }
+    }
+
+    private async Task SelectSystemMonitorSkinAsync(SystemMonitorSkin skin)
+    {
+        try
+        {
+            var current = await _systemMonitorWidgetStateStore.LoadAsync();
+            if (current.Skin == skin)
+            {
+                SystemMonitorSkin = skin;
+                return;
+            }
+
+            var updated = current with { Skin = skin };
+            await _systemMonitorWidgetStateStore.SaveAsync(updated);
+            StatusText = $"监控挂件皮肤已切换为{SystemMonitorWidgetViewModel.GetSkinDisplayName(skin)}";
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Failed to switch system monitor widget skin.");
+            StatusText = "无法切换系统监控挂件皮肤";
         }
     }
 

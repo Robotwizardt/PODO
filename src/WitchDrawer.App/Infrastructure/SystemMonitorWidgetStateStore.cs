@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using WitchDrawer.Core.Services;
 
 namespace WitchDrawer.App.Infrastructure;
@@ -6,7 +7,7 @@ namespace WitchDrawer.App.Infrastructure;
 public sealed class SystemMonitorWidgetStateStore(DrawerService drawerService)
 {
     internal const string SettingKey = "SystemMonitorWidget";
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
 
     public event EventHandler<SystemMonitorWidgetState>? StateChanged;
 
@@ -58,10 +59,20 @@ public sealed class SystemMonitorWidgetStateStore(DrawerService drawerService)
             top = null;
         }
 
+        var skin = Enum.IsDefined(state.Skin) ? state.Skin : SystemMonitorSkin.Bento;
+
         return state with
         {
             Left = left,
-            Top = top
+            Top = top,
+            Skin = skin
         };
+    }
+
+    private static JsonSerializerOptions CreateJsonOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter());
+        return options;
     }
 }

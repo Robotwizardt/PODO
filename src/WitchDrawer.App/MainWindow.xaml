@@ -2311,13 +2311,17 @@
 
                                         <!-- System Monitor Desktop Widget -->
                                         <Grid Margin="14,11">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="系统监控挂件" FontWeight="Medium" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                <TextBlock Text="在桌面显示 CPU、内存、网速、磁盘、运行时间与电量" Margin="0,2,12,0" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                                <TextBlock Text="在桌面显示 CPU、内存、网速、磁盘、运行时间与电量，支持四套皮肤切换" Margin="0,2,12,0" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
                                             </StackPanel>
                                             <Button Grid.Column="1"
                                                     Command="{Binding ToggleSystemMonitorCommand}"
@@ -2334,6 +2338,90 @@
                                                     </Style>
                                                 </Button.Style>
                                             </Button>
+
+                                            <Border Grid.Row="1"
+                                                    Grid.ColumnSpan="2"
+                                                    Margin="0,10,0,0"
+                                                    Background="{DynamicResource PanelAltBrush}"
+                                                    BorderBrush="{DynamicResource BorderBrushSoft}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="8"
+                                                    Padding="2">
+                                                <UniformGrid Columns="4">
+                                                    <UniformGrid.Resources>
+                                                        <Style x:Key="MonitorSkinChoiceButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource GhostButtonStyle}">
+                                                            <Setter Property="Height" Value="26" />
+                                                            <Setter Property="MinHeight" Value="26" />
+                                                            <Setter Property="Padding" Value="8,0" />
+                                                            <Setter Property="FontSize" Value="11.5" />
+                                                            <Setter Property="FontWeight" Value="Medium" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="{x:Type Button}">
+                                                                        <Border x:Name="Root"
+                                                                                Background="{TemplateBinding Background}"
+                                                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                                                CornerRadius="6"
+                                                                                Padding="{TemplateBinding Padding}">
+                                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                <Setter TargetName="Root" Property="Opacity" Value="0.9" />
+                                                                            </Trigger>
+                                                                            <Trigger Property="IsPressed" Value="True">
+                                                                                <Setter TargetName="Root" Property="Opacity" Value="0.8" />
+                                                                            </Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </Style>
+                                                        <Style x:Key="BentoSkinButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource MonitorSkinChoiceButtonStyle}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsBentoMonitorSkin}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                        <Style x:Key="HaloRingsSkinButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource MonitorSkinChoiceButtonStyle}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsHaloRingsMonitorSkin}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                        <Style x:Key="InstrumentSkinButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource MonitorSkinChoiceButtonStyle}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsInstrumentMonitorSkin}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                        <Style x:Key="WaveHudSkinButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource MonitorSkinChoiceButtonStyle}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsWaveHudMonitorSkin}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </UniformGrid.Resources>
+                                                    <Button Content="微透 Bento" Command="{Binding SelectBentoMonitorSkinCommand}" Style="{StaticResource BentoSkinButtonStyle}" />
+                                                    <Button Content="悬浮光环" Command="{Binding SelectHaloRingsMonitorSkinCommand}" Style="{StaticResource HaloRingsSkinButtonStyle}" />
+                                                    <Button Content="工业仪器" Command="{Binding SelectInstrumentMonitorSkinCommand}" Style="{StaticResource InstrumentSkinButtonStyle}" />
+                                                    <Button Content="灵动浮条" Command="{Binding SelectWaveHudMonitorSkinCommand}" Style="{StaticResource WaveHudSkinButtonStyle}" />
+                                                </UniformGrid>
+                                            </Border>
                                         </Grid>
 
                                         <Border Height="1" Background="{DynamicResource BorderBrushSoft}" />

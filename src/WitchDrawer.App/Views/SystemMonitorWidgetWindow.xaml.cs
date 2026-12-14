@@ -33,6 +33,8 @@ public partial class SystemMonitorWidgetWindow : Window
         _logger = logger;
         ViewModel = new SystemMonitorWidgetViewModel
         {
+            Skin = initialState.Skin,
+            IsHudDrawerExpanded = initialState.IsHudDrawerExpanded,
             IsLocked = initialState.IsLocked,
             IsCompact = initialState.IsCompact,
             IsTopmost = initialState.IsTopmost
@@ -66,6 +68,7 @@ public partial class SystemMonitorWidgetWindow : Window
         LocationChanged += (_, _) => QueueSave();
         Closing += OnClosing;
         Closed += OnClosed;
+        _stateStore.StateChanged += OnExternalStateChanged;
         AppThemeManager.ThemeChanged += OnThemeChanged;
         AppThemeManager.CrystalBoxTransparencyChanged += OnCrystalBoxTransparencyChanged;
     }
@@ -181,9 +184,32 @@ public partial class SystemMonitorWidgetWindow : Window
         }
     }
 
+    private void OnCycleSkinClick(object sender, RoutedEventArgs e)
+    {
+        ViewModel.CycleNextSkin();
+        ScheduleBoundsClamp();
+        QueueSave();
+    }
+
+    private void OnSelectBentoSkinClick(object sender, RoutedEventArgs e) => ApplySkin(SystemMonitorSkin.Bento);
+
+    private void OnSelectHaloRingsSkinClick(object sender, RoutedEventArgs e) => ApplySkin(SystemMonitorSkin.HaloRings);
+
+    private void OnSelectInstrumentSkinClick(object sender, RoutedEventArgs e) => ApplySkin(SystemMonitorSkin.Instrument);
+
+    private void OnSelectWaveHudSkinClick(object sender, RoutedEventArgs e) => ApplySkin(SystemMonitorSkin.WaveHud);
+
+    private void OnToggleHudDrawerClick(object sender, RoutedEventArgs e)
+    {
+        ViewModel.IsHudDrawerExpanded = !ViewModel.IsHudDrawerExpanded;
+        ScheduleBoundsClamp();
+        QueueSave();
+    }
+
     private void OnToggleCompactClick(object sender, RoutedEventArgs e)
     {
         ViewModel.IsCompact = !ViewModel.IsCompact;
+        ScheduleBoundsClamp();
         QueueSave();
     }
 
@@ -201,6 +227,67 @@ public partial class SystemMonitorWidgetWindow : Window
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+
+    private void ApplySkin(SystemMonitorSkin skin)
+    {
+        if (ViewModel.Skin == skin)
+        {
+            return;
+        }
+
+        ViewModel.Skin = skin;
+        ScheduleBoundsClamp();
+        QueueSave();
+    }
+
+    private void OnExternalStateChanged(object? sender, SystemMonitorWidgetState state)
+    {
+        if (_closing || ViewModel.Skin == state.Skin)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Normal,
+            new Action(() =>
+            {
+                if (_closing || ViewModel.Skin == state.Skin)
+                {
+                    return;
+                }
+
+                ViewModel.Skin = state.Skin;
+                ScheduleBoundsClamp();
+            }));
+    }
+
+    private void ScheduleBoundsClamp()
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ClampRightEdgeIfOverflowing));
+    }
+
+    private void ClampRightEdgeIfOverflowing()
+    {
+        if (_closing || ActualWidth <= 0 || ActualHeight <= 0)
+        {
+            return;
+        }
+
+        var vLeft = SystemParameters.VirtualScreenLeft;
+        var vTop = SystemParameters.VirtualScreenTop;
+        var vRight = vLeft + SystemParameters.VirtualScreenWidth;
+        var vBottom = vTop + SystemParameters.VirtualScreenHeight;
+
+        if (Left + ActualWidth > vRight)
+        {
+            Left = Math.Max(vLeft, vRight - ActualWidth - 8);
+        }
+
+        if (Top + ActualHeight > vBottom)
+        {
+            Top = Math.Max(vTop, vBottom - ActualHeight - 8);
+        }
+    }
 
     private void ApplyLayering()
     {
@@ -246,7 +333,7 @@ public partial class SystemMonitorWidgetWindow : Window
             SystemParameters.VirtualScreenTop,
             SystemParameters.VirtualScreenWidth,
             SystemParameters.VirtualScreenHeight);
-        var probeWidth = ActualWidth > 0 ? ActualWidth : 240;
+        var probeWidth = ActualWidth > 0 ? ActualWidth : 282;
         if (!virtualBounds.IntersectsWith(new Rect(Left, Top, probeWidth, 40)))
         {
             var workArea = SystemParameters.WorkArea;
@@ -291,6 +378,7 @@ public partial class SystemMonitorWidgetWindow : Window
         _saveTimer.Stop();
         ViewModel.Stop();
         ViewModel.Dispose();
+        _stateStore.StateChanged -= OnExternalStateChanged;
         AppThemeManager.ThemeChanged -= OnThemeChanged;
         AppThemeManager.CrystalBoxTransparencyChanged -= OnCrystalBoxTransparencyChanged;
         if (_source is not null)
@@ -312,7 +400,9 @@ public partial class SystemMonitorWidgetWindow : Window
                 Top: double.IsFinite(Top) ? Top : null,
                 IsLocked: ViewModel.IsLocked,
                 IsCompact: ViewModel.IsCompact,
-                IsTopmost: ViewModel.IsTopmost);
+                IsTopmost: ViewModel.IsTopmost,
+                Skin: ViewModel.Skin,
+                IsHudDrawerExpanded: ViewModel.IsHudDrawerExpanded);
             await _stateStore.SaveAsync(state);
         }
         catch (Exception ex)

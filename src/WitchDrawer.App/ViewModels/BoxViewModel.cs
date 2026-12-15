@@ -154,6 +154,10 @@ public sealed partial class BoxViewModel : ObservableObject
 
     public string VisualStyleLabel => BoxVisualStyleCatalog.GetOption(VisualStyle).Name;
 
+    public string VisualStyleMenuItemLabel => IsPixelStyle ? "现代图标风格" : "像素图标风格";
+
+    public string VisualStyleMenuItemGlyph => IsPixelStyle ? "\uE8B7" : "\uE7C4";
+
     public string TypeLabel => Model.Type switch
     {
         BoxType.Normal or BoxType.Pixel => "普通",
@@ -220,6 +224,8 @@ public sealed partial class BoxViewModel : ObservableObject
         OnPropertyChanged(nameof(VisualStyle));
         OnPropertyChanged(nameof(IsPixelStyle));
         OnPropertyChanged(nameof(VisualStyleLabel));
+        OnPropertyChanged(nameof(VisualStyleMenuItemLabel));
+        OnPropertyChanged(nameof(VisualStyleMenuItemGlyph));
     }
 
     public void ApplyPositionLockState(bool isPositionLocked)

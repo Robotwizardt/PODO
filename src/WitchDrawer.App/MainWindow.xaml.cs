@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using WitchDrawer.App.Infrastructure;
 using WitchDrawer.App.ViewModels;
 using WitchDrawer.App.Views;
@@ -40,9 +39,8 @@ public partial class MainWindow : Window
     private Point? _boxDragStart;
     private BoxViewModel? _boxDragSource;
     private ListBoxItem? _boxDropTarget;
-    private bool _isBoxVisualStylePageOpen;
-    private bool _isBoxVisualStyleTransitioning;
-    private VisualTransition? _boxControlsTransition;
+    private System.Windows.Threading.DispatcherTimer? _statusHideTimer;
+    private bool _isTransientStatusActive;
     public event EventHandler? WindowHidden;
     public event EventHandler? WindowClosing;
     public event EventHandler? DesktopShellRestarted;
@@ -68,12 +66,17 @@ public partial class MainWindow : Window
         _hotKeySettings = hotKeySettings;
         _quickPanelHotKey = quickPanelHotKey;
         InitializeComponent();
-        ConfigureBoxControlsTransition();
         UpdateHotKeyUi("点击按钮可修改");
         Loaded += OnLoaded;
         DpiChanged += OnDpiChanged;
         AppThemeManager.ThemeChanged += OnThemeChanged;
         viewModel.SystemMonitorVisibilityRequested += OnSystemMonitorVisibilityRequested;
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _statusHideTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(3)
+        };
+        _statusHideTimer.Tick += OnStatusHideTimerTick;
     }
 
     private bool _forceClosing;
@@ -170,6 +173,14 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        if (_statusHideTimer is not null)
+        {
+            _statusHideTimer.Stop();
+            _statusHideTimer.Tick -= OnStatusHideTimerTick;
+            _statusHideTimer = null;
+        }
+
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.SystemMonitorVisibilityRequested -= OnSystemMonitorVisibilityRequested;
         _systemMonitorWindow?.ForceClose();
         _systemMonitorWindow = null;
@@ -320,50 +331,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ConfigureBoxControlsTransition()
-    {
-        foreach (var groupValue in VisualStateManager.GetVisualStateGroups(BoxControlsPageHost))
-        {
-            if (groupValue is not VisualStateGroup group)
-            {
-                continue;
-            }
-
-            if (!string.Equals(group.Name, "BoxControlsPageStates", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            _boxControlsTransition = group.Transitions.Count > 0
-                ? group.Transitions[0] as VisualTransition
-                : null;
-
-            if (_boxControlsTransition is null)
-            {
-                _boxControlsTransition = new VisualTransition
-                {
-                    GeneratedEasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                };
-                group.Transitions.Add(_boxControlsTransition);
-            }
-
-            UpdateBoxControlsTransitionDuration();
-            return;
-        }
-    }
-
-    private void UpdateBoxControlsTransitionDuration()
-    {
-        if (_boxControlsTransition is null)
-        {
-            return;
-        }
-
-        _boxControlsTransition.GeneratedDuration = TryFindResource("MotionDuration") is Duration duration
-            ? duration
-            : new Duration();
-    }
-
     private void OnDpiChanged(object sender, DpiChangedEventArgs e)
     {
         UpdateIconDisplayMetrics(e.NewDpi);
@@ -376,8 +343,66 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Keep transient status quiet at compact widths without disturbing commands or bindings.
-        HeaderStatusPill.Visibility = e.NewSize.Width >= 900 ? Visibility.Visible : Visibility.Collapsed;
+        // Keep the pill visible only while a transient message is active and the
+        // window is wide enough; otherwise stay collapsed during idle states.
+        HeaderStatusPill.Visibility = _isTransientStatusActive && e.NewSize.Width >= 900
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.StatusText))
+        {
+            return;
+        }
+
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => HandleStatusTextChanged(ViewModel.StatusText));
+            return;
+        }
+
+        HandleStatusTextChanged(ViewModel.StatusText);
+    }
+
+    private void HandleStatusTextChanged(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status) || IsIdleStatusText(status))
+        {
+            _isTransientStatusActive = false;
+            _statusHideTimer?.Stop();
+            if (HeaderStatusPill is not null)
+            {
+                HeaderStatusPill.Visibility = Visibility.Collapsed;
+            }
+            return;
+        }
+
+        _isTransientStatusActive = true;
+        _statusHideTimer?.Stop();
+        _statusHideTimer?.Start();
+        if (HeaderStatusPill is not null)
+        {
+            HeaderStatusPill.Visibility = ActualWidth >= 900 ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void OnStatusHideTimerTick(object? sender, EventArgs e)
+    {
+        _statusHideTimer?.Stop();
+        _isTransientStatusActive = false;
+        if (HeaderStatusPill is not null)
+        {
+            HeaderStatusPill.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private static bool IsIdleStatusText(string status)
+    {
+        var trimmed = status.Trim();
+        return trimmed == "准备就绪"
+            || trimmed.EndsWith("已同步到桌面", StringComparison.Ordinal);
     }
 
     private void UpdateIconDisplayMetrics(DpiScale dpi)
@@ -696,11 +721,6 @@ public partial class MainWindow : Window
         Close();
     }
 
-    private async void OnOpenNotesClicked(object sender, RoutedEventArgs e)
-    {
-        await OpenNotesFromProjectAsync();
-    }
-
     private async void OnSearchLauncherClicked(object sender, RoutedEventArgs e)
     {
         try
@@ -711,12 +731,6 @@ public partial class MainWindow : Window
         {
             _logger.Error(exception, "Failed to toggle quick panel from search launcher.");
         }
-    }
-
-    internal Task OpenNotesFromProjectAsync()
-    {
-        _paperTodoHost.CreateNotePaper();
-        return Task.CompletedTask;
     }
 
     private nint WndProc(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
@@ -741,12 +755,22 @@ public partial class MainWindow : Window
         if (e.Data.GetDataPresent(BoxListDragFormat))
         {
             // Let the sidebar ListBox handle its own reorder drag event.
+            if (FileDropHighlightOverlay is not null)
+            {
+                FileDropHighlightOverlay.Visibility = Visibility.Collapsed;
+            }
+
             e.Handled = false;
             return;
         }
 
         if (e.Data.GetDataPresent(InternalDrawerItemDragFormat))
         {
+            if (FileDropHighlightOverlay is not null)
+            {
+                FileDropHighlightOverlay.Visibility = Visibility.Collapsed;
+            }
+
             e.Effects = DragDropEffects.None;
             e.Handled = true;
             return;
@@ -754,6 +778,11 @@ public partial class MainWindow : Window
 
         if (!ViewModel.CanImportFiles)
         {
+            if (FileDropHighlightOverlay is not null)
+            {
+                FileDropHighlightOverlay.Visibility = Visibility.Collapsed;
+            }
+
             e.Effects = DragDropEffects.None;
             e.Handled = true;
             return;
@@ -761,10 +790,48 @@ public partial class MainWindow : Window
 
         e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
+        UpdateFileDropHighlight(e);
+    }
+
+    private void OnFileDragEnter(object sender, DragEventArgs e)
+    {
+        UpdateFileDropHighlight(e);
+    }
+
+    private void OnFileDragLeave(object sender, DragEventArgs e)
+    {
+        var pos = e.GetPosition(this);
+        if (pos.X <= 0 || pos.Y <= 0 || pos.X >= ActualWidth || pos.Y >= ActualHeight)
+        {
+            if (FileDropHighlightOverlay is not null)
+            {
+                FileDropHighlightOverlay.Visibility = Visibility.Collapsed;
+            }
+        }
+    }
+
+    private void UpdateFileDropHighlight(DragEventArgs e)
+    {
+        if (FileDropHighlightOverlay is null)
+        {
+            return;
+        }
+
+        var isExternalFileDrop = !e.Data.GetDataPresent(BoxListDragFormat)
+            && !e.Data.GetDataPresent(InternalDrawerItemDragFormat)
+            && e.Data.GetDataPresent(DataFormats.FileDrop)
+            && ViewModel.CanImportFiles;
+
+        FileDropHighlightOverlay.Visibility = isExternalFileDrop ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OnFilesDropped(object sender, DragEventArgs e)
     {
+        if (FileDropHighlightOverlay is not null)
+        {
+            FileDropHighlightOverlay.Visibility = Visibility.Collapsed;
+        }
+
         if (e.Data.GetDataPresent(InternalDrawerItemDragFormat))
         {
             e.Handled = true;
@@ -811,7 +878,6 @@ public partial class MainWindow : Window
         if (sender is ListBox listBox && listBox.SelectedItem is not null)
         {
             listBox.ScrollIntoView(listBox.SelectedItem);
-            ShowPrimaryBoxControls();
             ShowSelectedBoxOverview();
         }
     }
@@ -1016,64 +1082,6 @@ public partial class MainWindow : Window
         await ViewModel.CreateMappingBoxCommand.ExecuteAsync(null);
     }
 
-    private void OnOpenBoxVisualStylePage(object sender, RoutedEventArgs e)
-    {
-        if (_isBoxVisualStylePageOpen
-            || _isBoxVisualStyleTransitioning
-            || ViewModel.SelectedBox?.CanSelectVisualStyle != true)
-        {
-            return;
-        }
-
-        _isBoxVisualStylePageOpen = true;
-        BoxControlsPrimaryPanel.IsHitTestVisible = false;
-        BoxVisualStyleSecondaryPanel.IsHitTestVisible = true;
-        UpdateBoxControlsTransitionDuration();
-        VisualStateManager.GoToElementState(
-            BoxControlsPageHost,
-            "VisualStyleSelectionState",
-            useTransitions: WindowMotion.AreAnimationsEnabled);
-    }
-
-    private void OnCloseBoxVisualStylePage(object sender, RoutedEventArgs e)
-    {
-        ShowPrimaryBoxControls();
-    }
-
-    private async void OnBoxVisualStyleSelected(object sender, RoutedEventArgs e)
-    {
-        if (_isBoxVisualStyleTransitioning
-            || sender is not Button { DataContext: BoxVisualStyleOption option } button)
-        {
-            return;
-        }
-
-        _isBoxVisualStyleTransitioning = true;
-        BoxVisualStyleSecondaryPanel.IsHitTestVisible = false;
-        try
-        {
-            TryAnimateVisualStyleSelection(button);
-            if (WindowMotion.AreAnimationsEnabled)
-            {
-                await Task.Delay(170);
-            }
-            await ViewModel.SetSelectedBoxVisualStyleCommand.ExecuteAsync(option);
-            if (WindowMotion.AreAnimationsEnabled)
-            {
-                await Task.Delay(40);
-            }
-        }
-        catch (Exception exception)
-        {
-            _logger.Error(exception, "Failed to complete box visual style selection animation.");
-        }
-        finally
-        {
-            ShowPrimaryBoxControls();
-            _isBoxVisualStyleTransitioning = false;
-        }
-    }
-
     private void OnOpenDrawerSortMenu(object sender, RoutedEventArgs e)
     {
         DrawerSortPopup.IsOpen = true;
@@ -1137,27 +1145,6 @@ public partial class MainWindow : Window
         await ViewModel.CreateDrawerBoxCommand.ExecuteAsync(null);
     }
 
-    private void TryAnimateVisualStyleSelection(Button button)
-    {
-        try
-        {
-            var currentTransform = button.RenderTransform as ScaleTransform;
-            var scaleTransform = EnsureAnimatableScaleTransform(currentTransform);
-            if (!ReferenceEquals(scaleTransform, currentTransform))
-            {
-                button.RenderTransform = scaleTransform;
-            }
-
-            AnimateVisualStyleSelection(scaleTransform);
-        }
-        catch (Exception exception)
-        {
-            // The style change is functional behavior; its decorative pulse must
-            // never prevent the command from running.
-            _logger.Error(exception, "Failed to animate box visual style selection; continuing without animation.");
-        }
-    }
-
     internal static ScaleTransform EnsureAnimatableScaleTransform(ScaleTransform? scaleTransform)
     {
         if (scaleTransform is null)
@@ -1168,52 +1155,6 @@ public partial class MainWindow : Window
         return scaleTransform.IsFrozen
             ? scaleTransform.CloneCurrentValue()
             : scaleTransform;
-    }
-
-    private void ShowPrimaryBoxControls()
-    {
-        if (!_isBoxVisualStylePageOpen && !_isBoxVisualStyleTransitioning)
-        {
-            return;
-        }
-
-        _isBoxVisualStylePageOpen = false;
-        BoxVisualStyleSecondaryPanel.IsHitTestVisible = false;
-        BoxControlsPrimaryPanel.IsHitTestVisible = true;
-        UpdateBoxControlsTransitionDuration();
-        VisualStateManager.GoToElementState(
-            BoxControlsPageHost,
-            "PrimaryControlsState",
-            useTransitions: WindowMotion.AreAnimationsEnabled);
-    }
-
-    private static void AnimateVisualStyleSelection(ScaleTransform scaleTransform)
-    {
-        if (!WindowMotion.AreAnimationsEnabled)
-        {
-            scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-            scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            scaleTransform.ScaleX = 1;
-            scaleTransform.ScaleY = 1;
-            return;
-        }
-
-        var easing = new BackEase
-        {
-            Amplitude = 0.3,
-            EasingMode = EasingMode.EaseOut
-        };
-        var pulse = new DoubleAnimation(
-            fromValue: 1,
-            toValue: 1.07,
-            duration: TimeSpan.FromMilliseconds(85))
-        {
-            AutoReverse = true,
-            EasingFunction = easing
-        };
-
-        scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
-        scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, pulse.Clone());
     }
 
     private void OnCreateTodoBoxClicked(object sender, RoutedEventArgs e)

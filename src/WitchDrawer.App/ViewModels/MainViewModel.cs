@@ -120,6 +120,7 @@ public sealed class MainViewModel : ObservableObject
         RecycleBin.EntriesChanged += OnRecycleBinEntriesChanged;
         TodoBoxDetail = new TodoBoxDetailViewModel(todoService, logger);
         TodoBoxDetail.ItemsChanged += OnTodoBoxDetailItemsChanged;
+        ArchivedTodos.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasArchivedTodos));
         ProjectManagement = new ProjectManagementViewModel(_projectService, logger);
         WeakReferenceMessenger.Default.Register<MainViewModel, BoxCollectionChangedMessage>(
             this,
@@ -137,6 +138,10 @@ public sealed class MainViewModel : ObservableObject
             new AsyncRelayCommand<BoxVisualStyleOption?>(
                 SetSelectedBoxVisualStyleAsync,
                 option => option is not null && SelectedBox?.CanSelectVisualStyle == true);
+        ToggleSelectedBoxVisualStyleCommand =
+            new AsyncRelayCommand(
+                ToggleSelectedBoxVisualStyleAsync,
+                () => SelectedBox?.CanSelectVisualStyle == true);
         ToggleSelectedBoxPositionLockCommand =
             new AsyncRelayCommand(
                 ToggleSelectedBoxPositionLockAsync,
@@ -213,6 +218,8 @@ public sealed class MainViewModel : ObservableObject
 
     public ObservableCollection<ArchivedTodoItemViewModel> ArchivedTodos { get; } = [];
 
+    public bool HasArchivedTodos => ArchivedTodos.Count > 0;
+
     public ObservableCollection<ArchivedProjectViewModel> ArchivedProjects { get; } = [];
 
     public ObservableCollection<DesktopPaperSummary> ArchivedPapers { get; } = [];
@@ -246,6 +253,8 @@ public sealed class MainViewModel : ObservableObject
     public IAsyncRelayCommand<BoxVisualStyleOption?> CreateStyledNormalBoxCommand { get; }
 
     public IAsyncRelayCommand<BoxVisualStyleOption?> SetSelectedBoxVisualStyleCommand { get; }
+
+    public IAsyncRelayCommand ToggleSelectedBoxVisualStyleCommand { get; }
 
     public IAsyncRelayCommand ToggleSelectedBoxPositionLockCommand { get; }
 
@@ -542,6 +551,7 @@ public sealed class MainViewModel : ObservableObject
             if (SetProperty(ref _fileDialogAccessBlacklistCount, value))
             {
                 OnPropertyChanged(nameof(FileDialogAccessBlacklistText));
+                OnPropertyChanged(nameof(HasFileDialogAccessBlacklist));
             }
         }
     }
@@ -549,6 +559,8 @@ public sealed class MainViewModel : ObservableObject
     public string FileDialogAccessBlacklistText => FileDialogAccessBlacklistCount == 0
         ? "没有已屏蔽的应用"
         : $"已屏蔽 {FileDialogAccessBlacklistCount} 个应用";
+
+    public bool HasFileDialogAccessBlacklist => FileDialogAccessBlacklistCount > 0;
 
     public event EventHandler<bool>? SystemMonitorVisibilityRequested;
 
@@ -1004,6 +1016,18 @@ public sealed class MainViewModel : ObservableObject
         });
     }
 
+    private async Task ToggleSelectedBoxVisualStyleAsync()
+    {
+        var selectedBox = SelectedBox;
+        if (selectedBox?.CanSelectVisualStyle != true)
+        {
+            return;
+        }
+
+        var nextStyle = selectedBox.IsPixelStyle ? BoxVisualStyle.Modern : BoxVisualStyle.Pixel;
+        await SetSelectedBoxVisualStyleAsync(BoxVisualStyleCatalog.GetOption(nextStyle));
+    }
+
     private async Task ToggleSelectedBoxPositionLockAsync()
     {
         var selectedBox = SelectedBox;
@@ -1148,6 +1172,7 @@ public sealed class MainViewModel : ObservableObject
         RenameSelectedBoxCommand.NotifyCanExecuteChanged();
         ArchiveSelectedProjectCommand.NotifyCanExecuteChanged();
         SetSelectedBoxVisualStyleCommand.NotifyCanExecuteChanged();
+        ToggleSelectedBoxVisualStyleCommand.NotifyCanExecuteChanged();
         ToggleSelectedBoxPositionLockCommand.NotifyCanExecuteChanged();
         return true;
     }

@@ -23,6 +23,8 @@
         PreviewMouseDown="OnMainWindowPreviewMouseDown"
         Deactivated="OnMainWindowDeactivated"
         PreviewDragOver="OnPreviewDragOver"
+        DragEnter="OnFileDragEnter"
+        DragLeave="OnFileDragLeave"
         SizeChanged="OnMainWindowSizeChanged">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0"
@@ -137,6 +139,7 @@
                             Background="Transparent"
                             Padding="10,0,0,0"
                             VerticalAlignment="Center"
+                            Visibility="Collapsed"
                             IsHitTestVisible="False">
                         <TextBlock Text="{Binding StatusText}"
                                    MaxWidth="180"
@@ -174,20 +177,6 @@
                                    FontFamily="{DynamicResource AppIconFontFamily}"
                                    FontSize="14"
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                    </Button>
-                    <Button Width="30"
-                            Height="30"
-                            MinHeight="30"
-                            Padding="0"
-                            Focusable="False"
-                            Style="{StaticResource GhostButtonStyle}"
-                            Click="OnOpenNotesClicked"
-                            ToolTip="桌面便签"
-                            AutomationProperties.Name="打开桌面便签">
-                        <TextBlock Text="&#xE8A5;"
-                                   FontFamily="{DynamicResource AppIconFontFamily}"
-                                   FontSize="14"
-                                   Foreground="{DynamicResource TextMutedBrush}" />
                     </Button>
 
                     <Border Width="1"
@@ -316,15 +305,6 @@
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                            <Style x:Key="NavProjectButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButtonBaseStyle}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsSelectedProjectBox}" Value="True">
-                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
                             <Style x:Key="NavArchiveButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButtonBaseStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsArchivePage}" Value="True">
@@ -337,15 +317,6 @@
                             <Style x:Key="NavSettingsButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButtonBaseStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsSettingsPage}" Value="True">
-                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                            <Style x:Key="NavAboutButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButtonBaseStyle}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsAboutPage}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
                                         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                                         <Setter Property="FontWeight" Value="SemiBold" />
@@ -643,7 +614,7 @@
                                         <Button Content="抽屉收纳盒" Click="OnCreateDrawerBoxClicked" Style="{StaticResource GhostButtonStyle}" HorizontalContentAlignment="Left" Padding="10,7" />
                                         <Button Content="项目收纳盒" Click="OnCreateProjectBoxClicked" Style="{StaticResource GhostButtonStyle}" HorizontalContentAlignment="Left" Padding="10,7" />
                                         <Border Height="1" Margin="6,4" Background="{DynamicResource BorderBrushSoft}" />
-                                        <Button Content="桌面便签" Click="OnCreateTodoBoxClicked" Style="{StaticResource GhostButtonStyle}" HorizontalContentAlignment="Left" Padding="10,7" />
+                                        <Button Content="待办便签" Click="OnCreateTodoBoxClicked" Style="{StaticResource GhostButtonStyle}" HorizontalContentAlignment="Left" Padding="10,7" AutomationProperties.Name="待办便签" ToolTip="创建待办便签" />
                                         <Button Content="笔记便签" Click="OnCreateNoteBoxClicked" Style="{StaticResource GhostButtonStyle}" HorizontalContentAlignment="Left" Padding="10,7" />
                                     </StackPanel>
                                 </Border>
@@ -712,25 +683,6 @@
                                     </Grid>
                                 </Button>
 
-                                <Button Command="{Binding ShowProjectCommand}"
-                                        Style="{StaticResource NavProjectButtonStyle}"
-                                        AutomationProperties.Name="项目">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE8A4;"
-                                                   Width="16"
-                                                   Margin="0,0,6,0"
-                                                   FontFamily="{DynamicResource AppIconFontFamily}"
-                                                   FontSize="13"
-                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                   TextAlignment="Center"
-                                                   VerticalAlignment="Center" />
-                                        <TextBlock Text="项目"
-                                                   FontSize="{DynamicResource CaptionFontSize}"
-                                                   FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-
                                 <Button Command="{Binding ShowArchiveCommand}"
                                         Style="{StaticResource NavArchiveButtonStyle}"
                                         AutomationProperties.Name="归档">
@@ -769,24 +721,6 @@
                                     </StackPanel>
                                 </Button>
 
-                                <Button Command="{Binding ShowAboutCommand}"
-                                        Style="{StaticResource NavAboutButtonStyle}"
-                                        AutomationProperties.Name="关于">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE946;"
-                                                   Width="16"
-                                                   Margin="0,0,6,0"
-                                                   FontFamily="{DynamicResource AppIconFontFamily}"
-                                                   FontSize="13"
-                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                   TextAlignment="Center"
-                                                   VerticalAlignment="Center" />
-                                        <TextBlock Text="关于"
-                                                   FontSize="{DynamicResource CaptionFontSize}"
-                                                   FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
                             </UniformGrid>
                         </StackPanel>
                     </Grid>
@@ -1110,6 +1044,18 @@
                                                         <TextBlock Text="归档项目" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" />
                                                     </StackPanel>
                                                 </Button>
+                                                <Button Command="{Binding ToggleSelectedBoxVisualStyleCommand}"
+                                                        Click="OnBoxActionMenuItemClicked"
+                                                        Style="{StaticResource GhostButtonStyle}"
+                                                        Visibility="{Binding SelectedBox.CanSelectVisualStyle, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                        AutomationProperties.Name="{Binding SelectedBox.VisualStyleMenuItemLabel}"
+                                                        Padding="10,7"
+                                                        HorizontalContentAlignment="Left">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding SelectedBox.VisualStyleMenuItemGlyph}" Width="20" FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" />
+                                                        <TextBlock Text="{Binding SelectedBox.VisualStyleMenuItemLabel}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" />
+                                                    </StackPanel>
+                                                </Button>
                                                 <Border Height="1" Margin="6,4" Background="{DynamicResource BorderBrushSoft}" />
                                                 <Button Click="OnDeleteBoxClicked"
                                                         Style="{StaticResource GhostButtonStyle}"
@@ -1259,7 +1205,6 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
                             <!-- Box Controls Bar -->
@@ -1268,249 +1213,81 @@
                                     BorderBrush="{DynamicResource BorderBrushSoft}"
                                     BorderThickness="1"
                                     CornerRadius="{DynamicResource SurfaceCornerRadius}"
-                                    Padding="14,6"
+                                    Padding="14,4"
                                     Margin="0,0,0,12">
-                                <Grid x:Name="BoxControlsPageHost"
-                                      Height="54"
-                                      ClipToBounds="True">
-                                    <VisualStateManager.VisualStateGroups>
-                                        <VisualStateGroup x:Name="BoxControlsPageStates">
-                                            <VisualState x:Name="PrimaryControlsState">
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetName="BoxControlsPrimaryPanel" Storyboard.TargetProperty="Opacity" To="1" />
-                                                    <DoubleAnimation Storyboard.TargetName="BoxControlsPrimaryTransform" Storyboard.TargetProperty="X" To="0" />
-                                                    <DoubleAnimation Storyboard.TargetName="BoxVisualStyleSecondaryPanel" Storyboard.TargetProperty="Opacity" To="0" />
-                                                    <DoubleAnimation Storyboard.TargetName="BoxVisualStyleSecondaryTransform" Storyboard.TargetProperty="X" To="28" />
-                                                </Storyboard>
-                                            </VisualState>
-                                            <VisualState x:Name="VisualStyleSelectionState">
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetName="BoxControlsPrimaryPanel" Storyboard.TargetProperty="Opacity" To="0" />
-                                                    <DoubleAnimation Storyboard.TargetName="BoxControlsPrimaryTransform" Storyboard.TargetProperty="X" To="-28" />
-                                                    <DoubleAnimation Storyboard.TargetName="BoxVisualStyleSecondaryPanel" Storyboard.TargetProperty="Opacity" To="1" />
-                                                    <DoubleAnimation Storyboard.TargetName="BoxVisualStyleSecondaryTransform" Storyboard.TargetProperty="X" To="0" />
-                                                </Storyboard>
-                                            </VisualState>
-                                        </VisualStateGroup>
-                                    </VisualStateManager.VisualStateGroups>
-
-                                    <Grid x:Name="BoxControlsPrimaryPanel" VerticalAlignment="Center">
-                                        <Grid.RenderTransform>
-                                            <TranslateTransform x:Name="BoxControlsPrimaryTransform" />
-                                        </Grid.RenderTransform>
-                                        <Grid.Resources>
-                                            <Style x:Key="BoxControlLabelStyle" TargetType="{x:Type TextBlock}">
-                                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-                                                <Setter Property="FontSize" Value="12" />
-                                                <Setter Property="FontWeight" Value="Medium" />
-                                                <Setter Property="VerticalAlignment" Value="Center" />
-                                            </Style>
-                                            <Style x:Key="VisualStylePickerButtonStyle"
-                                                   TargetType="{x:Type Button}"
-                                                   BasedOn="{StaticResource {x:Type Button}}">
-                                                <Setter Property="Height" Value="28" />
-                                                <Setter Property="MinHeight" Value="28" />
-                                                <Setter Property="MinWidth" Value="78" />
-                                                <Setter Property="Padding" Value="10,0" />
-                                                <Setter Property="FontSize" Value="12" />
-                                                <Setter Property="FontWeight" Value="Medium" />
-                                            </Style>
-                                        </Grid.Resources>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Column="0"
-                                                    Orientation="Horizontal"
-                                                    Margin="0,0,18,0"
-                                                    VerticalAlignment="Center"
-                                                    Visibility="{Binding SelectedBox.CanSelectVisualStyle, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                            <TextBlock Text="图标风格" Style="{StaticResource BoxControlLabelStyle}" />
-                                            <Button x:Name="BoxVisualStyleDrawerToggle"
-                                                    Margin="8,0,0,0"
-                                                    Content="{Binding SelectedBox.VisualStyleLabel}"
-                                                    Style="{StaticResource VisualStylePickerButtonStyle}"
-                                                    ToolTip="选择图标风格"
-                                                    Click="OnOpenBoxVisualStylePage" />
-                                        </StackPanel>
-
-                                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="图标大小"
-                                                       Margin="0,0,10,0"
-                                                       Style="{StaticResource BoxControlLabelStyle}" />
-                                            <Border Grid.Column="1"
-                                                    Height="30"
-                                                    Background="{DynamicResource PanelAltBrush}"
-                                                    BorderBrush="{DynamicResource BorderBrushSoft}"
-                                                    BorderThickness="1"
-                                                    CornerRadius="8"
-                                                    Padding="2">
-                                                <UniformGrid Columns="4" Rows="1" VerticalAlignment="Center">
-                                                    <UniformGrid.Resources>
-                                                        <Style x:Key="IconSizeChoiceButtonStyle"
-                                                               TargetType="{x:Type Button}"
-                                                               BasedOn="{StaticResource GhostButtonStyle}">
-                                                            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-                                                            <Setter Property="MinHeight" Value="24" />
-                                                            <Setter Property="Height" Value="24" />
-                                                            <Setter Property="Padding" Value="8,0" />
-                                                            <Setter Property="FontSize" Value="11.5" />
-                                                            <Setter Property="FontWeight" Value="Medium" />
-                                                        </Style>
-                                                        <Style x:Key="ExtraLargeIconSizeButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconSizeChoiceButtonStyle}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding SelectedBox.LayoutSettings.IsExtraLargePreset}" Value="True">
-                                                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
-                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                        <Style x:Key="LargeIconSizeButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconSizeChoiceButtonStyle}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding SelectedBox.LayoutSettings.IsLargePreset}" Value="True">
-                                                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
-                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                        <Style x:Key="MediumIconSizeButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconSizeChoiceButtonStyle}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding SelectedBox.LayoutSettings.IsMediumPreset}" Value="True">
-                                                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
-                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                        <Style x:Key="SmallIconSizeButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconSizeChoiceButtonStyle}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding SelectedBox.LayoutSettings.IsSmallPreset}" Value="True">
-                                                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
-                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </UniformGrid.Resources>
-                                                    <Button Content="超大" ToolTip="超大图标" Style="{StaticResource ExtraLargeIconSizeButtonStyle}" Command="{Binding SelectedBox.LayoutSettings.ApplyPresetCommand}" CommandParameter="3x3" />
-                                                    <Button Content="大" ToolTip="大图标" Style="{StaticResource LargeIconSizeButtonStyle}" Command="{Binding SelectedBox.LayoutSettings.ApplyPresetCommand}" CommandParameter="4x4" />
-                                                    <Button Content="中" ToolTip="中等图标" Style="{StaticResource MediumIconSizeButtonStyle}" Command="{Binding SelectedBox.LayoutSettings.ApplyPresetCommand}" CommandParameter="5x5" />
-                                                    <Button Content="小" ToolTip="小图标" Style="{StaticResource SmallIconSizeButtonStyle}" Command="{Binding SelectedBox.LayoutSettings.ApplyPresetCommand}" CommandParameter="6x6" />
-                                                </UniformGrid>
-                                            </Border>
-                                        </Grid>
-                                    </Grid>
-
-                                    <Grid x:Name="BoxVisualStyleSecondaryPanel"
-                                          Opacity="0"
-                                          VerticalAlignment="Center"
-                                          IsHitTestVisible="False">
-                                        <Grid.RenderTransform>
-                                            <TranslateTransform x:Name="BoxVisualStyleSecondaryTransform" X="28" />
-                                        </Grid.RenderTransform>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0"
-                                                Width="28"
-                                                Height="28"
-                                                Margin="0,0,8,0"
-                                                Padding="0"
-                                                Style="{StaticResource GhostButtonStyle}"
-                                                Click="OnCloseBoxVisualStylePage"
-                                                ToolTip="返回">
-                                            <TextBlock Text="&#xE72B;"
-                                                       FontFamily="{DynamicResource AppIconFontFamily}"
-                                                       FontSize="12"
-                                                       Foreground="{DynamicResource TextMutedBrush}"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Button>
-                                        <TextBlock Grid.Column="1"
-                                                   Text="图标风格"
-                                                   Margin="0,0,12,0"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                   FontSize="12"
-                                                   FontWeight="Medium" />
-                                        <Border Grid.Column="2"
-                                                Padding="2"
-                                                Background="{DynamicResource PanelAltBrush}"
-                                                BorderBrush="{DynamicResource BorderBrushSoft}"
-                                                BorderThickness="1"
-                                                CornerRadius="8">
-                                            <ItemsControl ItemsSource="{Binding BoxVisualStyleOptions}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <UniformGrid Columns="2" />
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Click="OnBoxVisualStyleSelected"
-                                                                Margin="1"
-                                                                Padding="8,4"
-                                                                MinHeight="34"
-                                                                HorizontalContentAlignment="Stretch">
-                                                            <Button.Style>
-                                                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource GhostButtonStyle}">
-                                                                    <Setter Property="Background" Value="Transparent" />
-                                                                    <Setter Property="BorderBrush" Value="Transparent" />
-                                                                    <Setter Property="BorderThickness" Value="1" />
-                                                                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-                                                                    <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
-                                                                    <Setter Property="RenderTransform">
-                                                                        <Setter.Value>
-                                                                            <ScaleTransform ScaleX="1" ScaleY="1" />
-                                                                        </Setter.Value>
-                                                                    </Setter>
-                                                                    <Style.Triggers>
-                                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                                            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
-                                                                        </Trigger>
-                                                                        <DataTrigger Value="True">
-                                                                            <DataTrigger.Binding>
-                                                                                <MultiBinding Converter="{StaticResource BoxVisualStyleEqualityConverter}">
-                                                                                    <Binding Path="Style" />
-                                                                                    <Binding Path="DataContext.SelectedBox.VisualStyle"
-                                                                                             RelativeSource="{RelativeSource AncestorType={x:Type ItemsControl}}" />
-                                                                                </MultiBinding>
-                                                                            </DataTrigger.Binding>
-                                                                            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </Button.Style>
-                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Glyph}"
-                                                                           FontFamily="{DynamicResource AppIconFontFamily}"
-                                                                           FontSize="13"
-                                                                           Margin="0,0,7,0"
-                                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                           VerticalAlignment="Center" />
-                                                                <TextBlock Text="{Binding Name}"
-                                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                           FontSize="12"
-                                                                           FontWeight="SemiBold"
-                                                                           VerticalAlignment="Center" />
-                                                            </StackPanel>
-                                                        </Button>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Border>
-                                    </Grid>
+                                <Grid VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="图标大小"
+                                               Margin="0,0,10,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               FontSize="12"
+                                               FontWeight="Medium" />
+                                    <Border Grid.Column="1"
+                                            Height="30"
+                                            Background="{DynamicResource PanelAltBrush}"
+                                            BorderBrush="{DynamicResource BorderBrushSoft}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="2">
+                                        <UniformGrid Columns="4" Rows="1" VerticalAlignment="Center">
+                                            <UniformGrid.Resources>
+                                                <Style x:Key="IconSizeChoiceButtonStyle"
+                                                       TargetType="{x:Type Button}"
+                                                       BasedOn="{StaticResource GhostButtonStyle}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                    <Setter Property="MinHeight" Value="24" />
+                                                    <Setter Property="Height" Value="24" />
+                                                    <Setter Property="Padding" Value="8,0" />
+                                                    <Setter Property="FontSize" Value="11.5" />
+                                                    <Setter Property="FontWeight" Value="Medium" />
+                                                </Style>
+                                                <Style x:Key="ExtraLargeIconSizeButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconSizeChoiceButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedBox.LayoutSettings.IsExtraLargePreset}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                                <Style x:Key="LargeIconSizeButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconSizeChoiceButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedBox.LayoutSettings.IsLargePreset}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                                <Style x:Key="MediumIconSizeButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconSizeChoiceButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedBox.LayoutSettings.IsMediumPreset}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                                <Style x:Key="SmallIconSizeButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconSizeChoiceButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedBox.LayoutSettings.IsSmallPreset}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </UniformGrid.Resources>
+                                            <Button Content="超大" ToolTip="超大图标" Style="{StaticResource ExtraLargeIconSizeButtonStyle}" Command="{Binding SelectedBox.LayoutSettings.ApplyPresetCommand}" CommandParameter="3x3" />
+                                            <Button Content="大" ToolTip="大图标" Style="{StaticResource LargeIconSizeButtonStyle}" Command="{Binding SelectedBox.LayoutSettings.ApplyPresetCommand}" CommandParameter="4x4" />
+                                            <Button Content="中" ToolTip="中等图标" Style="{StaticResource MediumIconSizeButtonStyle}" Command="{Binding SelectedBox.LayoutSettings.ApplyPresetCommand}" CommandParameter="5x5" />
+                                            <Button Content="小" ToolTip="小图标" Style="{StaticResource SmallIconSizeButtonStyle}" Command="{Binding SelectedBox.LayoutSettings.ApplyPresetCommand}" CommandParameter="6x6" />
+                                        </UniformGrid>
+                                    </Border>
                                 </Grid>
                             </Border>
 
@@ -1713,36 +1490,27 @@
                                                 </DataTemplate>
                                             </ListBox.ItemTemplate>
                                         </ListBox>
+
+                                        <Border x:Name="FileDropHighlightOverlay"
+                                                Visibility="Collapsed"
+                                                IsHitTestVisible="False"
+                                                Margin="6"
+                                                CornerRadius="8"
+                                                Background="{DynamicResource AccentSoftBrush}"
+                                                BorderBrush="{DynamicResource AccentBrush}"
+                                                BorderThickness="1.5"
+                                                Opacity="0.92">
+                                            <TextBlock Text="松开以加入当前收纳盒"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="12.5"
+                                                       FontWeight="Medium"
+                                                       Foreground="{DynamicResource AccentBrush}" />
+                                        </Border>
                                     </Grid>
                                 </DockPanel>
                             </Border>
 
-                            <!-- Minimal Drop Strip -->
-                            <Border Grid.Row="2"
-                                    Height="40"
-                                    Margin="0,10,0,0"
-                                    Background="{DynamicResource GlassInnerBrush}"
-                                    BorderBrush="{DynamicResource AcrylicStrokeBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="{DynamicResource SurfaceCornerRadius}">
-                                <StackPanel Orientation="Horizontal"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center">
-                                    <Path Data="M 6,1 L 6,10 M 2.5,6.5 L 6,10 L 9.5,6.5 M 1.5,13 L 10.5,13"
-                                          Stroke="{DynamicResource TextMutedBrush}"
-                                          StrokeThickness="1.5"
-                                          StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round"
-                                          Width="12"
-                                          Height="13"
-                                          Stretch="Uniform"
-                                          Margin="0,0,8,0" />
-                                    <TextBlock Text="拖入文件到当前收纳盒"
-                                               Foreground="{DynamicResource TextMutedBrush}"
-                                               FontSize="12"
-                                               VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Border>
                         </Grid>
 
                         <views:TodoBoxDetailView Grid.Row="1"
@@ -1780,8 +1548,11 @@
                                 <TextBlock Text="{Binding ArchivedProjects.Count, StringFormat={}{0} 个项目}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
                                 <TextBlock Text="  ·  " Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
                                 <TextBlock Text="{Binding ArchivedPapers.Count, StringFormat={}{0} 张便签}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
-                                <TextBlock Text="  ·  " Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
-                                <TextBlock Text="{Binding ArchivedTodos.Count, StringFormat={}{0} 项事项}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Visibility="{Binding HasArchivedTodos, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Text="  ·  " Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
+                                    <TextBlock Text="{Binding ArchivedTodos.Count, StringFormat={}{0} 项事项}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
 
@@ -1970,6 +1741,7 @@
                                 </Border>
 
                                 <!-- Archived Todos -->
+                                <StackPanel Visibility="{Binding HasArchivedTodos, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <TextBlock Text="已完成事项"
                                            Margin="4,0,0,6"
                                            FontSize="11.5"
@@ -2062,6 +1834,7 @@
                                         </ListBox>
                                     </Grid>
                                 </Border>
+                                </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
@@ -2342,6 +2115,7 @@
                                             <Border Grid.Row="1"
                                                     Grid.ColumnSpan="2"
                                                     Margin="0,10,0,0"
+                                                    Visibility="{Binding IsSystemMonitorVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                     Background="{DynamicResource PanelAltBrush}"
                                                     BorderBrush="{DynamicResource BorderBrushSoft}"
                                                     BorderThickness="1"
@@ -2455,7 +2229,8 @@
                                                     </Style>
                                                 </Button.Style>
                                             </Button>
-                                            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                                                  Visibility="{Binding HasFileDialogAccessBlacklist, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
@@ -2569,6 +2344,11 @@
                                         </Grid>
                                     </StackPanel>
                                 </Border>
+                                <TextBlock Text="{Binding CurrentVersionText, StringFormat=PODO · {0}}"
+                                           Margin="0,16,0,4"
+                                           HorizontalAlignment="Center"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
@@ -2748,63 +2528,6 @@
                         </Border>
                     </Grid>
 
-                    <!-- About Page -->
-                    <Grid Visibility="{Binding IsAboutPage, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0"
-                                   Text="关于"
-                                   Margin="0,0,0,14"
-                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                   FontFamily="{DynamicResource AppDisplayFontFamily}"
-                                   FontSize="{DynamicResource TitleFontSize}"
-                                   FontWeight="SemiBold" />
-
-                        <StackPanel Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                            <Border Background="{DynamicResource PanelBrush}"
-                                    BorderBrush="{DynamicResource BorderBrushSoft}"
-                                    BorderThickness="1"
-                                    CornerRadius="{DynamicResource SurfaceCornerRadius}"
-                                    Padding="18">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="46"
-                                            Height="46"
-                                            CornerRadius="11"
-                                            ClipToBounds="True"
-                                            Background="Transparent">
-                                        <Image Source="pack://application:,,,/PODO;component/Assets/app.png"
-                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                               Width="46"
-                                               Height="46" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,12,0">
-                                        <TextBlock Text="PODO"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                   FontFamily="{DynamicResource AppDisplayFontFamily}"
-                                                   FontSize="18"
-                                                   FontWeight="SemiBold" />
-                                        <TextBlock Text="桌面收纳、项目与纸片工作台"
-                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                   FontSize="12"
-                                                   Margin="0,3,0,0" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="2"
-                                               Text="{Binding CurrentVersionText}"
-                                               Foreground="{DynamicResource TextMutedBrush}"
-                                               FontSize="12"
-                                               VerticalAlignment="Center" />
-                                </Grid>
-                            </Border>
-                        </StackPanel>
-                    </Grid>
                 </Grid>
             </Grid>
         </Grid>

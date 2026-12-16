@@ -89,14 +89,15 @@ public sealed partial class AppController
             return true;
         }
 
-        paper.IsCollapsed = false;
         paper.X = Math.Round(bounds.Left);
         paper.Y = Math.Round(bounds.Top);
         paper.Width = Math.Round(Math.Max(bounds.Width, PaperLayoutDefaults.MinWidth));
         paper.Height = Math.Round(Math.Max(bounds.Height, PaperLayoutDefaults.MinHeight));
+        SetPaperCollapsedRuntime(paper, collapsed: false, animate: false, saveGeometry: false);
         ShowPaper(paper, activate: false);
         if (_windows.TryGetValue(paper.Id, out var window) && !window.IsClosed)
         {
+            window.EnsureExpandedSurfaceGeometry(alignToDockedEdge: false);
             window.Left = paper.X;
             window.Top = paper.Y;
             window.Width = paper.Width;

@@ -153,7 +153,10 @@ public sealed partial class AppController
             if (!paper.IsVisible || paper.IsCollapsed != collapsed)
             {
                 paper.IsVisible = true;
-                paper.IsCollapsed = collapsed;
+                if (paper.IsCollapsed != collapsed)
+                {
+                    SetPaperCollapsedRuntime(paper, collapsed, animate: false, saveGeometry: false);
+                }
                 changed = true;
             }
             ShowPaper(paper, activate: false);

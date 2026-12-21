@@ -1,12 +1,21 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using WitchDrawer.Core.Models;
 
 namespace WitchDrawer.App.ViewModels;
 
 public sealed class ProjectFolderMemberViewModel(
     ProjectFolderMember member,
-    int remainingTodoCount = 0)
+    int remainingTodoCount = 0) : ObservableObject
 {
+    private bool _isDragging;
+
+    public bool IsDragging
+    {
+        get => _isDragging;
+        set => SetProperty(ref _isDragging, value);
+    }
+
     public Guid ProjectBoxId => member.ProjectBoxId;
 
     public string Name => member.ProjectName;

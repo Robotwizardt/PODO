@@ -136,6 +136,27 @@ public static class ProjectFolderInteraction
             : ProjectFolderDragOutcome.KeepMembership;
     }
 
+    public static int GetReorderTargetIndex(
+        Point pointInPanel,
+        double panelWidth,
+        double itemWidth,
+        double itemHeight,
+        int itemCount)
+    {
+        if (itemCount <= 1 || itemWidth <= 0 || itemHeight <= 0)
+        {
+            return 0;
+        }
+
+        var columns = Math.Max(1, (int)Math.Floor((Math.Max(0, panelWidth) + 1e-6) / itemWidth));
+        var row = Math.Max(0, (int)Math.Floor(Math.Max(0, pointInPanel.Y) / itemHeight));
+        var column = Math.Clamp(
+            (int)Math.Floor(Math.Max(0, pointInPanel.X) / itemWidth),
+            0,
+            columns - 1);
+        return Math.Clamp(row * columns + column, 0, itemCount - 1);
+    }
+
     public static ProjectFolderMemberClickAction GetMemberClickAction(
         bool isOpenedFromFolder,
         bool isProjectVisible) =>

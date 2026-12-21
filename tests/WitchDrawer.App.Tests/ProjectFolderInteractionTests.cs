@@ -163,4 +163,34 @@ public sealed class ProjectFolderInteractionTests
 
         Assert.Equal(expected, action);
     }
+
+    [Theory]
+    [InlineData(20, 20, 312, 5, 0)]
+    [InlineData(150, 20, 312, 5, 1)]
+    [InlineData(260, 20, 312, 5, 2)]
+    [InlineData(20, 130, 312, 5, 3)]
+    [InlineData(150, 130, 312, 5, 4)]
+    [InlineData(280, 130, 312, 5, 4)]
+    [InlineData(20, 400, 312, 5, 4)]
+    [InlineData(-10, -10, 312, 5, 0)]
+    [InlineData(200, 20, 208, 4, 1)]
+    [InlineData(20, 130, 208, 4, 2)]
+    [InlineData(500, 500, 312, 1, 0)]
+    [InlineData(50, 50, 312, 0, 0)]
+    public void GetReorderTargetIndex_ResolvesGridCellAndClampsEnd(
+        double x,
+        double y,
+        double panelWidth,
+        int itemCount,
+        int expected)
+    {
+        var index = ProjectFolderInteraction.GetReorderTargetIndex(
+            new Point(x, y),
+            panelWidth,
+            itemWidth: 104,
+            itemHeight: 112,
+            itemCount);
+
+        Assert.Equal(expected, index);
+    }
 }

@@ -130,6 +130,78 @@
 
         <!-- 项目文件夹采用手机 App 文件夹的图标交互：平时没有卡片底板，
              只在悬停和拖放时显示轻量反馈。 -->
+        <DataTemplate x:Key="ProjectFolderMemberCardTemplate">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="64" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid Width="64" Height="64" HorizontalAlignment="Center">
+                    <Border Width="58"
+                            Height="58"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="{Binding StageColor}"
+                            CornerRadius="12">
+                        <Grid>
+                            <Border Height="20"
+                                    Margin="5"
+                                    VerticalAlignment="Top"
+                                    Background="#20FFFFFF"
+                                    CornerRadius="12" />
+                            <TextBlock Text="{Binding IconText}"
+                                       Foreground="White"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <Border MinWidth="21"
+                            Height="21"
+                            Padding="5,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Background="{DynamicResource DangerBrush}"
+                            BorderBrush="{DynamicResource PanelAltBrush}"
+                            BorderThickness="2"
+                            CornerRadius="11"
+                            ToolTip="{Binding RemainingTodoLabel}"
+                            Visibility="{Binding HasRemainingTodos, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="{Binding RemainingTodoCount}"
+                                   Foreground="{DynamicResource OnAccentBrush}"
+                                   FontSize="{DynamicResource CaptionFontSize}"
+                                   FontWeight="Bold"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+                <TextBlock Grid.Row="1"
+                           Margin="2,3,2,0"
+                           Text="{Binding Name}"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           FontSize="{DynamicResource CaptionFontSize}"
+                           FontWeight="SemiBold"
+                           TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Row="2"
+                            Margin="0,3,0,0"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Center">
+                    <Ellipse Width="6"
+                             Height="6"
+                             Margin="0,0,4,0"
+                             VerticalAlignment="Center"
+                             Fill="{Binding StageColor}" />
+                    <TextBlock Text="{Binding StageName}"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="{DynamicResource CaptionFontSize}"
+                               TextAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
         <Style x:Key="ProjectFolderAppButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="Width" Value="100" />
             <Setter Property="Height" Value="108" />
@@ -158,9 +230,10 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter Property="Opacity" Value="0.72" />
                             </Trigger>
-                            <Trigger Property="AllowDrop" Value="True">
-                                <Setter Property="SnapsToDevicePixels" Value="True" />
-                            </Trigger>
+                            <DataTrigger Binding="{Binding IsDragging}" Value="True">
+                                <Setter TargetName="AppHitTarget" Property="Background" Value="{DynamicResource GlassInnerBrush}" />
+                                <Setter Property="Opacity" Value="0.28" />
+                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -401,6 +474,13 @@
                     Opacity="0.72"
                     IsHitTestVisible="False"
                     Visibility="{Binding IsProjectGroupingDropPreviewVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+            <Canvas x:Name="ProjectFolderDragCanvas"
+                    Grid.RowSpan="2"
+                    Panel.ZIndex="35"
+                    IsHitTestVisible="False"
+                    ClipToBounds="False"
+                    Visibility="Collapsed" />
 
             <!-- 顶部标题栏与 macOS 关闭小红点 -->
             <!-- 三列布局：左侧名称 / 右侧视图切换 / 关闭按钮。 -->
@@ -1863,98 +1943,32 @@
                         BorderBrush="{DynamicResource GlassStrokeBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource SurfaceCornerRadius}"
-                        Padding="12,12,8,12">
-                        <ScrollViewer x:Name="ProjectFolderMemberScrollViewer"
-                                   VerticalScrollBarVisibility="Auto"
+                        Padding="12,12,8,12"
+                        PreviewMouseMove="OnProjectFolderSurfacePreviewMouseMove"
+                        PreviewMouseLeftButtonUp="OnProjectFolderSurfacePreviewMouseLeftButtonUp"
+                        LostMouseCapture="OnProjectFolderSurfaceLostMouseCapture">
+                    <ScrollViewer x:Name="ProjectFolderMemberScrollViewer"
+                                  VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding ProjectFolderMembers}">
+                        <ItemsControl x:Name="ProjectFolderMembersControl"
+                                      ItemsSource="{Binding ProjectFolderMembers}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <WrapPanel ItemWidth="104" ItemHeight="112" />
+                                    <WrapPanel ItemWidth="104"
+                                               ItemHeight="112"
+                                               Loaded="OnProjectFolderItemsPanelLoaded"
+                                               Unloaded="OnProjectFolderItemsPanelUnloaded" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                     <Button AllowDrop="True"
-                                             PreviewMouseLeftButtonDown="OnProjectFolderMemberPreviewMouseLeftButtonDown"
-                                             PreviewMouseLeftButtonUp="OnProjectFolderMemberPreviewMouseLeftButtonUp"
-                                             PreviewMouseMove="OnProjectFolderMemberPreviewMouseMove"
-                                             DragOver="OnProjectFolderMemberDragOver"
-                                             Drop="OnProjectFolderMemberDrop"
-                                             Command="{Binding DataContext.OpenProjectFolderMemberCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    <Button PreviewMouseLeftButtonDown="OnProjectFolderMemberPreviewMouseLeftButtonDown"
+                                            Command="{Binding DataContext.OpenProjectFolderMemberCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                             CommandParameter="{Binding}"
+                                            Content="{Binding}"
+                                            ContentTemplate="{StaticResource ProjectFolderMemberCardTemplate}"
                                             Style="{StaticResource ProjectFolderAppButtonStyle}"
-                                            ToolTip="{Binding SummaryLabel}">
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="64" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <Grid Width="64" Height="64" HorizontalAlignment="Center">
-                                                <Border Width="58"
-                                                        Height="58"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"
-                                                        Background="{Binding StageColor}"
-                                                        CornerRadius="12">
-                                                    <Grid>
-                                                        <Border Height="20"
-                                                                Margin="5"
-                                                                VerticalAlignment="Top"
-                                                                Background="#20FFFFFF"
-                                                                CornerRadius="12" />
-                                                        <TextBlock Text="{Binding IconText}"
-                                                                   Foreground="White"
-                                                                   FontSize="18"
-                                                                   FontWeight="Bold"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center" />
-                                                    </Grid>
-                                                </Border>
-                                                <Border MinWidth="21"
-                                                        Height="21"
-                                                        Padding="5,0"
-                                                        HorizontalAlignment="Right"
-                                                        VerticalAlignment="Top"
-                                                        Background="{DynamicResource DangerBrush}"
-                                                        BorderBrush="{DynamicResource PanelAltBrush}"
-                                                        BorderThickness="2"
-                                                        CornerRadius="11"
-                                                        ToolTip="{Binding RemainingTodoLabel}"
-                                                        Visibility="{Binding HasRemainingTodos, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                    <TextBlock Text="{Binding RemainingTodoCount}"
-                                                               Foreground="{DynamicResource OnAccentBrush}"
-                                                               FontSize="{DynamicResource CaptionFontSize}"
-                                                               FontWeight="Bold"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center" />
-                                                </Border>
-                                            </Grid>
-                                            <TextBlock Grid.Row="1"
-                                                       Margin="2,3,2,0"
-                                                       Text="{Binding Name}"
-                                                       Foreground="{DynamicResource TextPrimaryBrush}"
-                                                       FontSize="{DynamicResource CaptionFontSize}"
-                                                       FontWeight="SemiBold"
-                                                       TextAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <StackPanel Grid.Row="2"
-                                                        Margin="0,3,0,0"
-                                                        Orientation="Horizontal"
-                                                        HorizontalAlignment="Center">
-                                                <Ellipse Width="6"
-                                                         Height="6"
-                                                         Margin="0,0,4,0"
-                                                         VerticalAlignment="Center"
-                                                         Fill="{Binding StageColor}" />
-                                                <TextBlock Text="{Binding StageName}"
-                                                           Foreground="{DynamicResource TextMutedBrush}"
-                                                           FontSize="{DynamicResource CaptionFontSize}"
-                                                           TextAlignment="Center" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </Button>
+                                            ToolTip="{Binding SummaryLabel}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

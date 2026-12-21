@@ -161,6 +161,46 @@ public sealed class ProjectFolderService
             cancellationToken);
     }
 
+    public async Task ReorderMembersAsync(
+        Guid folderBoxId,
+        IReadOnlyList<Guid> orderedProjectBoxIds,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureFolderAsync(folderBoxId, cancellationToken);
+        var currentMemberIds = (await GetMembersAsync(folderBoxId, cancellationToken))
+            .Select(member => member.ProjectBoxId)
+            .ToArray();
+        if (orderedProjectBoxIds.Count != currentMemberIds.Length)
+        {
+            throw new InvalidOperationException("项目排序列表与文件夹成员数量不一致。");
+        }
+
+        var currentSet = currentMemberIds.ToHashSet();
+        var seen = new HashSet<Guid>();
+        foreach (var projectBoxId in orderedProjectBoxIds)
+        {
+            if (!currentSet.Contains(projectBoxId))
+            {
+                throw new InvalidOperationException("要排序的项目不属于该项目文件夹。");
+            }
+
+            if (!seen.Add(projectBoxId))
+            {
+                throw new InvalidOperationException("项目排序列表包含重复的项目。");
+            }
+        }
+
+        if (currentMemberIds.SequenceEqual(orderedProjectBoxIds))
+        {
+            return;
+        }
+
+        await _repository.UpdateProjectFolderMemberOrderAsync(
+            folderBoxId,
+            orderedProjectBoxIds,
+            cancellationToken);
+    }
+
     public async Task DissolveAsync(
         Guid folderBoxId,
         CancellationToken cancellationToken = default)

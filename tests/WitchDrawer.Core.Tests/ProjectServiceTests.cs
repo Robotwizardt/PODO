@@ -154,6 +154,45 @@ public sealed class ProjectServiceTests
     }
 
     [Fact]
+    public async Task ProjectFolderMembers_CanReorderFirstToLastAndRejectInvalidLists()
+    {
+        using var workspace = await ProjectWorkspace.CreateAsync();
+        var projectService = new ProjectService(workspace.Repository);
+        var folderService = new ProjectFolderService(workspace.Repository);
+        var secondProject = await workspace.DrawerService.CreateBoxAsync("第二个项目", BoxType.Project);
+        var thirdProject = await workspace.DrawerService.CreateBoxAsync("第三个项目", BoxType.Project);
+        var outsiderProject = await workspace.DrawerService.CreateBoxAsync("外部项目", BoxType.Project);
+        await projectService.GetOrCreateProjectAsync(workspace.ProjectBox.Id);
+        await projectService.GetOrCreateProjectAsync(secondProject.Id);
+        await projectService.GetOrCreateProjectAsync(thirdProject.Id);
+        await projectService.GetOrCreateProjectAsync(outsiderProject.Id);
+        var folder = await folderService.CreateAsync(
+            "自由排序文件夹",
+            [workspace.ProjectBox.Id, secondProject.Id, thirdProject.Id]);
+
+        await folderService.ReorderMembersAsync(
+            folder.Id,
+            [secondProject.Id, thirdProject.Id, workspace.ProjectBox.Id]);
+
+        var persistedMembers = await new ProjectFolderService(workspace.Repository)
+            .GetMembersAsync(folder.Id);
+        Assert.Equal(
+            [secondProject.Id, thirdProject.Id, workspace.ProjectBox.Id],
+            persistedMembers.Select(member => member.ProjectBoxId));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            folderService.ReorderMembersAsync(folder.Id, [secondProject.Id, thirdProject.Id]));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            folderService.ReorderMembersAsync(
+                folder.Id,
+                [secondProject.Id, secondProject.Id, thirdProject.Id]));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            folderService.ReorderMembersAsync(
+                folder.Id,
+                [secondProject.Id, thirdProject.Id, outsiderProject.Id]));
+    }
+
+    [Fact]
     public async Task ArchivingOrDeletingFolderMember_RemovesMembershipAndDissolvesSparseFolder()
     {
         using var workspace = await ProjectWorkspace.CreateAsync();

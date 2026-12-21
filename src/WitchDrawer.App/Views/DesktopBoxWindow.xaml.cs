@@ -20,7 +20,6 @@ namespace WitchDrawer.App.Views;
 public partial class DesktopBoxWindow : Window
 {
     private const string InternalDrawerItemDragFormat = "WitchDrawer.DesktopBoxItem";
-    private const string InternalProjectFolderMemberDragFormat = "WitchDrawer.ProjectFolderMember";
     private const double DrawerPopupGap = 8;
     private const double DrawerPopupCollisionPadding = 4;
     private const int WmEnterSizeMove = 0x0231;
@@ -46,7 +45,7 @@ public partial class DesktopBoxWindow : Window
     private Func<Guid, BoxWindowSizeState, Task>? _windowSizeChangedCallback;
     private Func<Guid, Task>? _returnProjectToFolderCallback;
     private Func<Guid, ProjectFolderDragOutcome, Task>? _projectFolderMemberDraggedOutCallback;
-    private Func<Guid, Guid, Task>? _projectFolderMemberReorderedCallback;
+    private Func<Guid, IReadOnlyList<Guid>, Task<bool>>? _projectFolderMemberReorderedCallback;
     private bool _isMappingViewTransitioning;
     private bool _restoreAfterMinimizeQueued;
     private bool _desktopIsForeground;
@@ -58,7 +57,13 @@ public partial class DesktopBoxWindow : Window
     private NativePoint _drawerResizeStartCursor;
     private bool _suppressDrawerItemClick;
     private Point? _projectFolderMemberDragStartPoint;
+    private Point _projectFolderMemberPointerOffset;
     private ProjectFolderMemberViewModel? _projectFolderMemberDragSource;
+    private Button? _projectFolderMemberDragButton;
+    private WrapPanel? _projectFolderItemsPanel;
+    private Border? _projectFolderDragGhost;
+    private ProjectFolderMemberViewModel[]? _projectFolderMemberOriginalOrder;
+    private bool _isProjectFolderMemberDragging;
     private bool _hasManualWindowSize;
     private bool _nativeMoveSizeInProgress;
     private bool _nativeResizeInProgress;
@@ -369,7 +374,8 @@ public partial class DesktopBoxWindow : Window
         _projectFolderMemberDraggedOutCallback = callback;
     }
 
-    public void SetProjectFolderMemberReorderedCallback(Func<Guid, Guid, Task> callback)
+    public void SetProjectFolderMemberReorderedCallback(
+        Func<Guid, IReadOnlyList<Guid>, Task<bool>> callback)
     {
         _projectFolderMemberReorderedCallback = callback;
     }
@@ -384,28 +390,41 @@ public partial class DesktopBoxWindow : Window
         e.Handled = true;
     }
 
+    private void OnProjectFolderItemsPanelLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is WrapPanel panel)
+        {
+            _projectFolderItemsPanel = panel;
+        }
+    }
+
+    private void OnProjectFolderItemsPanelUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, _projectFolderItemsPanel))
+        {
+            _projectFolderItemsPanel = null;
+        }
+    }
+
     private void OnProjectFolderMemberPreviewMouseLeftButtonDown(
         object sender,
         MouseButtonEventArgs e)
     {
-        if (sender is Button { DataContext: ProjectFolderMemberViewModel member })
+        if (!ViewModel.IsProjectFolder
+            || sender is not Button { DataContext: ProjectFolderMemberViewModel member } button)
         {
-            _projectFolderMemberDragStartPoint = e.GetPosition(this);
-            _projectFolderMemberDragSource = member;
+            return;
         }
+
+        _projectFolderMemberDragStartPoint = e.GetPosition(this);
+        _projectFolderMemberPointerOffset = e.GetPosition(button);
+        _projectFolderMemberDragSource = member;
+        _projectFolderMemberDragButton = button;
     }
 
-    private void OnProjectFolderMemberPreviewMouseLeftButtonUp(
-        object sender,
-        MouseButtonEventArgs e)
+    private void OnProjectFolderSurfacePreviewMouseMove(object sender, MouseEventArgs e)
     {
-        ClearPendingProjectFolderMemberDrag();
-    }
-
-    private async void OnProjectFolderMemberPreviewMouseMove(object sender, MouseEventArgs e)
-    {
-        if (sender is not Button dragSource
-            || _projectFolderMemberDragStartPoint is not Point startPoint
+        if (!ViewModel.IsProjectFolder
             || _projectFolderMemberDragSource is not ProjectFolderMemberViewModel member)
         {
             return;
@@ -413,102 +432,464 @@ public partial class DesktopBoxWindow : Window
 
         if (e.LeftButton != MouseButtonState.Pressed)
         {
+            if (_isProjectFolderMemberDragging)
+            {
+                CancelProjectFolderMemberDrag();
+            }
+            else
+            {
+                ClearPendingProjectFolderMemberDrag();
+            }
+
+            return;
+        }
+
+        if (!_isProjectFolderMemberDragging)
+        {
+            if (_projectFolderMemberDragStartPoint is not Point startPoint)
+            {
+                return;
+            }
+
+            var currentPoint = e.GetPosition(this);
+            if (Math.Abs(currentPoint.X - startPoint.X) < SystemParameters.MinimumHorizontalDragDistance
+                && Math.Abs(currentPoint.Y - startPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
+            {
+                return;
+            }
+
+            if (!StartProjectFolderMemberDrag(member))
+            {
+                ClearPendingProjectFolderMemberDrag();
+                return;
+            }
+        }
+
+        UpdateProjectFolderDragGhostPosition(e);
+        if (TryGetCursorScreenPosition(out var screenPoint)
+            && !GetVisibleBounds().Contains(screenPoint))
+        {
+            if (_projectFolderDragGhost is not null)
+            {
+                _projectFolderDragGhost.Opacity = 0.62;
+            }
+
+            if (_projectFolderMemberOriginalOrder is not null)
+            {
+                RestoreProjectFolderMemberOrder(
+                    _projectFolderMemberOriginalOrder,
+                    animate: true,
+                    excludeMemberId: member.ProjectBoxId);
+            }
+
+            return;
+        }
+
+        if (_projectFolderDragGhost is not null)
+        {
+            _projectFolderDragGhost.Opacity = 0.96;
+        }
+
+        UpdateProjectFolderReorderPreview(e, member);
+    }
+
+    private async void OnProjectFolderSurfacePreviewMouseLeftButtonUp(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        if (!_isProjectFolderMemberDragging)
+        {
             ClearPendingProjectFolderMemberDrag();
             return;
         }
 
-        var currentPoint = e.GetPosition(this);
-        if (Math.Abs(currentPoint.X - startPoint.X) < SystemParameters.MinimumHorizontalDragDistance
-            && Math.Abs(currentPoint.Y - startPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
+        e.Handled = true;
+        var draggedMember = _projectFolderMemberDragSource;
+        var originalOrder = _projectFolderMemberOriginalOrder;
+        var newOrderIds = ViewModel.ProjectFolderMembers
+            .Select(item => item.ProjectBoxId)
+            .ToArray();
+        var didReorder = originalOrder is not null
+            && !originalOrder.Select(item => item.ProjectBoxId).SequenceEqual(newOrderIds);
+
+        EndProjectFolderMemberDragSession();
+        if (draggedMember is null)
         {
             return;
         }
 
-        ClearPendingProjectFolderMemberDrag();
-        var dragWasCanceled = false;
-        QueryContinueDragEventHandler queryContinueDrag = (_, args) =>
+        var hasReleasePoint = TryGetCursorScreenPosition(out var releasePoint);
+        if (hasReleasePoint)
         {
-            if (args.EscapePressed)
-            {
-                dragWasCanceled = true;
-            }
-        };
-
-        dragSource.QueryContinueDrag += queryContinueDrag;
-        try
-        {
-            var data = new DataObject(
-                InternalProjectFolderMemberDragFormat,
-                member.ProjectBoxId);
-            DragDrop.DoDragDrop(dragSource, data, DragDropEffects.Move);
-            if (dragWasCanceled
-                || _projectFolderMemberDraggedOutCallback is null
-                || !TryGetCursorScreenPosition(out var releasePoint))
-            {
-                return;
-            }
-
             var outcome = ProjectFolderInteraction.GetDragOutcome(
                 ProjectFolderDragOrigin.MemberCard,
                 GetVisibleBounds(),
                 releasePoint);
-            if (outcome == ProjectFolderDragOutcome.KeepMembership)
+            if (outcome == ProjectFolderDragOutcome.DetachAndShowProject)
             {
+                if (originalOrder is not null)
+                {
+                    RestoreProjectFolderMemberOrder(
+                        originalOrder,
+                        animate: false,
+                        excludeMemberId: null);
+                }
+
+                if (_projectFolderMemberDraggedOutCallback is not null)
+                {
+                    await _projectFolderMemberDraggedOutCallback(draggedMember.ProjectBoxId, outcome);
+                }
+
+                QueueSendToBottom();
                 return;
             }
-
-            await _projectFolderMemberDraggedOutCallback(member.ProjectBoxId, outcome);
-        }
-        finally
-        {
-            dragSource.QueryContinueDrag -= queryContinueDrag;
-            QueueSendToBottom();
         }
 
-        e.Handled = true;
-    }
-
-    private void OnProjectFolderMemberDragOver(object sender, DragEventArgs e)
-    {
-        e.Effects = sender is Button { DataContext: ProjectFolderMemberViewModel target }
-                    && e.Data.GetDataPresent(InternalProjectFolderMemberDragFormat)
-                    && e.Data.GetData(InternalProjectFolderMemberDragFormat) is Guid sourceProjectId
-                    && sourceProjectId != target.ProjectBoxId
-            ? DragDropEffects.Move
-            : DragDropEffects.None;
-        e.Handled = true;
-    }
-
-    private async void OnProjectFolderMemberDrop(object sender, DragEventArgs e)
-    {
-        if (sender is not Button { DataContext: ProjectFolderMemberViewModel target }
-            || !e.Data.GetDataPresent(InternalProjectFolderMemberDragFormat)
-            || e.Data.GetData(InternalProjectFolderMemberDragFormat) is not Guid sourceProjectId
-            || sourceProjectId == target.ProjectBoxId
-            || _projectFolderMemberReorderedCallback is null
-            || !TryGetCursorScreenPosition(out var releasePoint))
+        if (didReorder && _projectFolderMemberReorderedCallback is not null)
         {
-            e.Handled = true;
+            var succeeded = await _projectFolderMemberReorderedCallback(ViewModel.BoxId, newOrderIds);
+            if (!succeeded && originalOrder is not null)
+            {
+                RestoreProjectFolderMemberOrder(
+                    originalOrder,
+                    animate: true,
+                    excludeMemberId: null);
+            }
+        }
+
+        QueueSendToBottom();
+    }
+
+    private void OnProjectFolderSurfaceLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_isProjectFolderMemberDragging)
+        {
+            CancelProjectFolderMemberDrag();
+        }
+    }
+
+    private bool StartProjectFolderMemberDrag(ProjectFolderMemberViewModel member)
+    {
+        if (_projectFolderMemberDragButton is not Button dragButton
+            || !ProjectFolderSurface.CaptureMouse())
+        {
+            return false;
+        }
+
+        _projectFolderMemberOriginalOrder = ViewModel.ProjectFolderMembers.ToArray();
+        _isProjectFolderMemberDragging = true;
+
+        var ghostWidth = dragButton.ActualWidth > 0 ? dragButton.ActualWidth : 100;
+        var ghostHeight = dragButton.ActualHeight > 0 ? dragButton.ActualHeight : 108;
+        var ghostScale = new ScaleTransform(1, 1);
+        var ghost = new Border
+        {
+            Width = ghostWidth,
+            Height = ghostHeight,
+            Padding = dragButton.Padding,
+            CornerRadius = new CornerRadius(12),
+            Background = Brushes.Transparent,
+            Opacity = 0.96,
+            RenderTransformOrigin = new Point(0.5, 0.5),
+            RenderTransform = ghostScale,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                BlurRadius = 18,
+                ShadowDepth = 6,
+                Direction = 270,
+                Opacity = 0.24,
+                Color = Colors.Black
+            },
+            Child = new ContentPresenter
+            {
+                Content = member,
+                ContentTemplate = TryFindResource("ProjectFolderMemberCardTemplate") as DataTemplate,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            }
+        };
+
+        _projectFolderDragGhost = ghost;
+        ProjectFolderDragCanvas.Children.Clear();
+        ProjectFolderDragCanvas.Children.Add(ghost);
+        ProjectFolderDragCanvas.Visibility = Visibility.Visible;
+        member.IsDragging = true;
+
+        if (WindowMotion.AreAnimationsEnabled)
+        {
+            var scaleUp = new DoubleAnimation(1, 1.06, TimeSpan.FromMilliseconds(120))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            ghostScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleUp);
+            ghostScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleUp.Clone());
+        }
+        else
+        {
+            ghostScale.ScaleX = 1.06;
+            ghostScale.ScaleY = 1.06;
+        }
+
+        return true;
+    }
+
+    private void UpdateProjectFolderDragGhostPosition(MouseEventArgs e)
+    {
+        if (_projectFolderDragGhost is null)
+        {
             return;
         }
 
-        var outcome = ProjectFolderInteraction.GetDragOutcome(
-            ProjectFolderDragOrigin.MemberCard,
-            GetVisibleBounds(),
-            releasePoint,
-            isOverAnotherMember: true);
-        if (outcome == ProjectFolderDragOutcome.ReorderMember)
+        var pointerInCanvas = e.GetPosition(ProjectFolderDragCanvas);
+        Canvas.SetLeft(_projectFolderDragGhost, pointerInCanvas.X - _projectFolderMemberPointerOffset.X);
+        Canvas.SetTop(_projectFolderDragGhost, pointerInCanvas.Y - _projectFolderMemberPointerOffset.Y);
+    }
+
+    private void UpdateProjectFolderReorderPreview(
+        MouseEventArgs e,
+        ProjectFolderMemberViewModel draggedMember)
+    {
+        var panel = _projectFolderItemsPanel;
+        if (panel is null || double.IsNaN(panel.ItemWidth) || double.IsNaN(panel.ItemHeight))
         {
-            await _projectFolderMemberReorderedCallback(sourceProjectId, target.ProjectBoxId);
+            return;
         }
 
-        e.Handled = true;
+        var targetIndex = ProjectFolderInteraction.GetReorderTargetIndex(
+            e.GetPosition(panel),
+            panel.ActualWidth,
+            panel.ItemWidth,
+            panel.ItemHeight,
+            ViewModel.ProjectFolderMembers.Count);
+        var currentIndex = ViewModel.ProjectFolderMembers.IndexOf(draggedMember);
+        if (currentIndex < 0 || currentIndex == targetIndex)
+        {
+            return;
+        }
+
+        var columns = GetProjectFolderColumns(panel);
+        var oldPositions = CaptureProjectFolderMemberPositions(columns, panel.ItemWidth, panel.ItemHeight);
+        ViewModel.ProjectFolderMembers.Move(currentIndex, targetIndex);
+        AnimateProjectFolderMemberPositions(
+            oldPositions,
+            columns,
+            panel.ItemWidth,
+            panel.ItemHeight,
+            draggedMember.ProjectBoxId);
     }
+
+    private void CancelProjectFolderMemberDrag()
+    {
+        if (!_isProjectFolderMemberDragging)
+        {
+            ClearPendingProjectFolderMemberDrag();
+            return;
+        }
+
+        var originalOrder = _projectFolderMemberOriginalOrder;
+        EndProjectFolderMemberDragSession();
+        if (originalOrder is not null)
+        {
+            RestoreProjectFolderMemberOrder(
+                originalOrder,
+                animate: true,
+                excludeMemberId: null);
+        }
+    }
+
+    private void EndProjectFolderMemberDragSession()
+    {
+        _isProjectFolderMemberDragging = false;
+        if (_projectFolderMemberDragSource is not null)
+        {
+            _projectFolderMemberDragSource.IsDragging = false;
+        }
+
+        _projectFolderDragGhost = null;
+        ProjectFolderDragCanvas.Children.Clear();
+        ProjectFolderDragCanvas.Visibility = Visibility.Collapsed;
+        if (ProjectFolderSurface.IsMouseCaptured)
+        {
+            ProjectFolderSurface.ReleaseMouseCapture();
+        }
+
+        ClearPendingProjectFolderMemberDrag();
+    }
+
+    private void RestoreProjectFolderMemberOrder(
+        IReadOnlyList<ProjectFolderMemberViewModel> originalOrder,
+        bool animate,
+        Guid? excludeMemberId)
+    {
+        if (originalOrder.Count != ViewModel.ProjectFolderMembers.Count
+            || originalOrder.SequenceEqual(ViewModel.ProjectFolderMembers))
+        {
+            if (!animate)
+            {
+                ResetProjectFolderMemberTransforms();
+            }
+
+            return;
+        }
+
+        if (animate
+            && WindowMotion.AreAnimationsEnabled
+            && _projectFolderItemsPanel is WrapPanel panel
+            && !double.IsNaN(panel.ItemWidth)
+            && !double.IsNaN(panel.ItemHeight))
+        {
+            var columns = GetProjectFolderColumns(panel);
+            var oldPositions = CaptureProjectFolderMemberPositions(columns, panel.ItemWidth, panel.ItemHeight);
+            MoveProjectFolderMembersToOrder(originalOrder);
+            AnimateProjectFolderMemberPositions(
+                oldPositions,
+                columns,
+                panel.ItemWidth,
+                panel.ItemHeight,
+                excludeMemberId);
+            return;
+        }
+
+        MoveProjectFolderMembersToOrder(originalOrder);
+        ResetProjectFolderMemberTransforms();
+    }
+
+    private void MoveProjectFolderMembersToOrder(
+        IReadOnlyList<ProjectFolderMemberViewModel> desiredOrder)
+    {
+        for (var targetIndex = 0; targetIndex < desiredOrder.Count; targetIndex++)
+        {
+            var currentIndex = ViewModel.ProjectFolderMembers.IndexOf(desiredOrder[targetIndex]);
+            if (currentIndex >= 0 && currentIndex != targetIndex)
+            {
+                ViewModel.ProjectFolderMembers.Move(currentIndex, targetIndex);
+            }
+        }
+    }
+
+    private Dictionary<Guid, Point> CaptureProjectFolderMemberPositions(
+        int columns,
+        double itemWidth,
+        double itemHeight)
+    {
+        var positions = new Dictionary<Guid, Point>(ViewModel.ProjectFolderMembers.Count);
+        for (var index = 0; index < ViewModel.ProjectFolderMembers.Count; index++)
+        {
+            var member = ViewModel.ProjectFolderMembers[index];
+            var slot = GetProjectFolderSlotPosition(index, columns, itemWidth, itemHeight);
+            if (ProjectFolderMembersControl.ItemContainerGenerator
+                    .ContainerFromItem(member) is FrameworkElement container
+                && container.RenderTransform is TranslateTransform transform)
+            {
+                slot.Offset(transform.X, transform.Y);
+            }
+
+            positions[member.ProjectBoxId] = slot;
+        }
+
+        return positions;
+    }
+
+    private void AnimateProjectFolderMemberPositions(
+        IReadOnlyDictionary<Guid, Point> oldPositions,
+        int columns,
+        double itemWidth,
+        double itemHeight,
+        Guid? excludeMemberId)
+    {
+        var duration = TimeSpan.FromMilliseconds(180);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        for (var index = 0; index < ViewModel.ProjectFolderMembers.Count; index++)
+        {
+            var member = ViewModel.ProjectFolderMembers[index];
+            if (ProjectFolderMembersControl.ItemContainerGenerator
+                    .ContainerFromItem(member) is not FrameworkElement container)
+            {
+                continue;
+            }
+
+            var transform = EnsureMemberTranslateTransform(container);
+            transform.BeginAnimation(TranslateTransform.XProperty, null);
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            transform.X = 0;
+            transform.Y = 0;
+
+            if (member.ProjectBoxId == excludeMemberId
+                || !WindowMotion.AreAnimationsEnabled
+                || !oldPositions.TryGetValue(member.ProjectBoxId, out var oldPosition))
+            {
+                continue;
+            }
+
+            var newPosition = GetProjectFolderSlotPosition(index, columns, itemWidth, itemHeight);
+            var deltaX = oldPosition.X - newPosition.X;
+            var deltaY = oldPosition.Y - newPosition.Y;
+            if (Math.Abs(deltaX) < 0.5 && Math.Abs(deltaY) < 0.5)
+            {
+                continue;
+            }
+
+            transform.BeginAnimation(
+                TranslateTransform.XProperty,
+                new DoubleAnimation(deltaX, 0, duration)
+                {
+                    EasingFunction = ease,
+                    FillBehavior = FillBehavior.Stop
+                });
+            transform.BeginAnimation(
+                TranslateTransform.YProperty,
+                new DoubleAnimation(deltaY, 0, duration)
+                {
+                    EasingFunction = ease,
+                    FillBehavior = FillBehavior.Stop
+                });
+        }
+    }
+
+    private void ResetProjectFolderMemberTransforms()
+    {
+        foreach (var member in ViewModel.ProjectFolderMembers)
+        {
+            if (ProjectFolderMembersControl.ItemContainerGenerator
+                    .ContainerFromItem(member) is FrameworkElement container
+                && container.RenderTransform is TranslateTransform transform)
+            {
+                transform.BeginAnimation(TranslateTransform.XProperty, null);
+                transform.BeginAnimation(TranslateTransform.YProperty, null);
+                transform.X = 0;
+                transform.Y = 0;
+            }
+        }
+    }
+
+    private static TranslateTransform EnsureMemberTranslateTransform(FrameworkElement container)
+    {
+        if (container.RenderTransform is TranslateTransform existing && !existing.IsFrozen)
+        {
+            return existing;
+        }
+
+        var transform = new TranslateTransform(0, 0);
+        container.RenderTransform = transform;
+        return transform;
+    }
+
+    private static int GetProjectFolderColumns(WrapPanel panel) =>
+        Math.Max(1, (int)Math.Floor((Math.Max(0, panel.ActualWidth) + 1e-6) / panel.ItemWidth));
+
+    private static Point GetProjectFolderSlotPosition(
+        int index,
+        int columns,
+        double itemWidth,
+        double itemHeight) =>
+        new((index % columns) * itemWidth, (index / columns) * itemHeight);
 
     private void ClearPendingProjectFolderMemberDrag()
     {
         _projectFolderMemberDragStartPoint = null;
         _projectFolderMemberDragSource = null;
+        _projectFolderMemberDragButton = null;
+        _projectFolderMemberOriginalOrder = null;
     }
 
     private void OnExpandDrawerClick(object sender, RoutedEventArgs e)
@@ -1150,6 +1531,8 @@ public partial class DesktopBoxWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        CancelProjectFolderMemberDrag();
+        _projectFolderItemsPanel = null;
         SourceInitialized -= OnSourceInitialized;
         Loaded -= OnLoaded;
         IsVisibleChanged -= OnIsVisibleChanged;
@@ -1437,6 +1820,7 @@ public partial class DesktopBoxWindow : Window
 
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
+        CancelProjectFolderMemberDrag();
         ClearItemSelection();
         ResetDragVisualState();
         QueueSendToBottom();
@@ -1444,6 +1828,7 @@ public partial class DesktopBoxWindow : Window
 
     private void OnApplicationDeactivated(object? sender, EventArgs e)
     {
+        CancelProjectFolderMemberDrag();
         ClearItemSelection();
         ResetDragVisualState();
     }
@@ -2105,6 +2490,13 @@ public partial class DesktopBoxWindow : Window
 
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_isProjectFolderMemberDragging && e.Key == Key.Escape)
+        {
+            CancelProjectFolderMemberDrag();
+            e.Handled = true;
+            return;
+        }
+
         if (e.OriginalSource is TextBox)
         {
             return;

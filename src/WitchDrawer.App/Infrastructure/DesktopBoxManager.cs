@@ -250,7 +250,7 @@ public sealed class DesktopBoxManager
                     window.SetProjectFolderMemberDraggedOutCallback(
                         RemoveProjectFolderMemberAfterDragAsync);
                     window.SetProjectFolderMemberReorderedCallback(
-                        ReorderProjectFolderMemberAsync);
+                        ReorderProjectFolderMembersAsync);
                     if (await PlaceWindowAsync(window, box.Id, index))
                     {
                         _overlapResolutionBoxIds.Add(box.Id);
@@ -1182,32 +1182,21 @@ public sealed class DesktopBoxManager
         }
     }
 
-    private async Task ReorderProjectFolderMemberAsync(
-        Guid projectBoxId,
-        Guid targetProjectBoxId)
+    private async Task<bool> ReorderProjectFolderMembersAsync(
+        Guid folderBoxId,
+        IReadOnlyList<Guid> orderedProjectBoxIds)
     {
         try
         {
-            var folderId = await _projectFolderService.GetFolderForProjectAsync(projectBoxId);
-            if (folderId is not Guid containingFolderId)
-            {
-                return;
-            }
-
-            await _projectFolderService.MoveProjectBeforeAsync(
-                containingFolderId,
-                projectBoxId,
-                targetProjectBoxId);
-            if (_windows.TryGetValue(containingFolderId, out var folderWindow))
-            {
-                await folderWindow.ViewModel.LoadAsync();
-                folderWindow.ResyncSizeToContent();
-                folderWindow.QueueSendToBottom();
-            }
+            await _projectFolderService.ReorderMembersAsync(
+                folderBoxId,
+                orderedProjectBoxIds);
+            return true;
         }
         catch (Exception exception)
         {
-            _logger.Error(exception, "Failed to reorder a project folder member.");
+            _logger.Error(exception, "Failed to reorder project folder members.");
+            return false;
         }
     }
 

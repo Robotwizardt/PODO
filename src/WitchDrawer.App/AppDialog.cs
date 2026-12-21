@@ -26,9 +26,17 @@ internal static class AppDialog
         MessageBoxImage image = MessageBoxImage.None)
     {
         var dialog = new AppDialogWindow(message, title, button, image);
-        if (owner is not null && owner.IsLoaded && !ReferenceEquals(owner, dialog))
+        if (owner is not null)
         {
-            dialog.Owner = owner;
+            if (owner.IsLoaded && !ReferenceEquals(owner, dialog))
+            {
+                dialog.Owner = owner;
+            }
+        }
+        else if (Application.Current?.MainWindow is { IsLoaded: true, IsVisible: true } mainWindow
+                 && !ReferenceEquals(mainWindow, dialog))
+        {
+            dialog.Owner = mainWindow;
         }
 
         dialog.ShowDialog();

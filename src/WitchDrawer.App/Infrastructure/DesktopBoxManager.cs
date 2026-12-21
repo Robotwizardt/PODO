@@ -50,6 +50,7 @@ public sealed class DesktopBoxManager
     private readonly GlobalMouseButtonMonitor _mouseButtonMonitor;
     private readonly HashSet<Guid> _overlapResolutionBoxIds = [];
     private bool _closing;
+    private int _closeAllStarted;
     private bool _desktopIsForeground;
     private CancellationTokenSource? _foregroundChangeCts;
     private GuideLineWindow? _verticalGuide;
@@ -668,8 +669,32 @@ public sealed class DesktopBoxManager
 
     public async Task CloseAllAsync()
     {
+        if (Interlocked.Exchange(ref _closeAllStarted, 1) != 0)
+        {
+            return;
+        }
+
         _closing = true;
-        await SaveAllPositionsAsync();
+
+        // Release global hooks first so shutdown can never leave a WH_MOUSE_LL hook
+        // installed while saving positions or closing windows.
+        _mouseButtonMonitor.MouseButtonDown -= OnGlobalMouseButtonDown;
+        _mouseButtonMonitor.Dispose();
+        _foregroundWindowMonitor.ForegroundWindowChanged -= OnForegroundWindowChanged;
+        _foregroundWindowMonitor.Dispose();
+        var foregroundChangeCts = Interlocked.Exchange(ref _foregroundChangeCts, null);
+        foregroundChangeCts?.Cancel();
+        foregroundChangeCts?.Dispose();
+
+        try
+        {
+            await SaveAllPositionsAsync();
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Failed to save desktop box positions during shutdown.");
+        }
+
         foreach (var window in _windows.Values)
         {
             window.LocationChanged -= OnWindowLocationChanged;
@@ -707,13 +732,6 @@ public sealed class DesktopBoxManager
         {
             _mappingWatcherSyncGate.Release();
         }
-        var foregroundChangeCts = Interlocked.Exchange(ref _foregroundChangeCts, null);
-        foregroundChangeCts?.Cancel();
-        foregroundChangeCts?.Dispose();
-        _foregroundWindowMonitor.ForegroundWindowChanged -= OnForegroundWindowChanged;
-        _foregroundWindowMonitor.Dispose();
-        _mouseButtonMonitor.MouseButtonDown -= OnGlobalMouseButtonDown;
-        _mouseButtonMonitor.Dispose();
         if (_paperTodoHost is not null)
         {
             _paperTodoHost.PaperDragCompleted -= OnPaperDragCompleted;
@@ -2143,6 +2161,13 @@ public sealed class DesktopBoxManager
 
     private void OnGlobalMouseButtonDown(int screenX, int screenY)
     {
+        if (Application.Current?.Dispatcher is { } dispatcher
+            && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(new Action(() => OnGlobalMouseButtonDown(screenX, screenY)));
+            return;
+        }
+
         if (_closing)
         {
             return;

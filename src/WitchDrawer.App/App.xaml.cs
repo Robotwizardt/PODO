@@ -87,6 +87,7 @@ public partial class App : Application
 
             var logger = new FileAppLogger(paths.LogsDirectory);
             _logger = logger;
+            RegisterGlobalExceptionHandlers(logger);
             var shortcutMigration = await Task.Run(() =>
                 StartupShortcutMigration.EnsureSilentArguments(
                     Environment.ProcessPath,
@@ -229,18 +230,69 @@ public partial class App : Application
                 await _desktopBoxManager.RecoverDesktopHostsAsync();
                 _mainWindow.RecoverSystemMonitorWidgetHost();
             };
-            _mainWindow.Closed += async (_, _) => await _desktopBoxManager.CloseAllAsync();
+            _mainWindow.Closed += async (_, _) =>
+            {
+                if (_isPerformingShutdown)
+                {
+                    return;
+                }
+
+                try
+                {
+                    if (_desktopBoxManager is not null)
+                    {
+                        await _desktopBoxManager.CloseAllAsync();
+                    }
+                }
+                catch (Exception exception)
+                {
+                    logger.Error(exception, "Failed to close desktop boxes when main window closed.");
+                }
+            };
 
             mainViewModel.UpdateRequested += async (_, result) =>
             {
-                var versionText = $"v{result.LatestVersion.Major}.{result.LatestVersion.Minor}.{result.LatestVersion.Build}";
-                if (AppDialog.Show(
-                    $"发现新版本 {versionText}\n\n是否立即更新？\n更新将自动下载并重启应用。",
-                    "发现新版本",
-                    System.Windows.MessageBoxButton.OKCancel,
-                    System.Windows.MessageBoxImage.Question))
+                try
                 {
-                    await mainViewModel.ExecuteUpdateAsync(result.DownloadUrl);
+                    var owner = _mainWindow is { IsLoaded: true, IsVisible: true } ? _mainWindow : null;
+                    var versionText = $"v{result.LatestVersion.Major}.{result.LatestVersion.Minor}.{result.LatestVersion.Build}";
+                    if (result.CanSelfUpdate)
+                    {
+                        var notes = string.IsNullOrWhiteSpace(result.ReleaseNotes)
+                            ? string.Empty
+                            : $"\n\n更新说明：\n{result.ReleaseNotes.Trim()}";
+                        if (AppDialog.Show(
+                            owner,
+                            $"发现新版本 {versionText}{notes}\n\n是否立即下载更新？\n更新将自动下载并重启应用。",
+                            "发现新版本",
+                            System.Windows.MessageBoxButton.OKCancel,
+                            System.Windows.MessageBoxImage.Question))
+                        {
+                            await mainViewModel.ExecuteUpdateAsync(result);
+                        }
+                    }
+                    else
+                    {
+                        var releaseUrl = string.IsNullOrWhiteSpace(result.ReleasePageUrl)
+                            ? "https://github.com/Robotwizardt/PODO/releases/latest"
+                            : result.ReleasePageUrl;
+                        if (AppDialog.Show(
+                            owner,
+                            $"发现新版本 {versionText}\n\n当前更新包不支持自动更新，请前往 GitHub Release 页面下载。",
+                            "发现新版本",
+                            System.Windows.MessageBoxButton.OKCancel,
+                            System.Windows.MessageBoxImage.Information))
+                        {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(releaseUrl)
+                            {
+                                UseShellExecute = true
+                            });
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    logger.Error(exception, "Failed to handle update request.");
                 }
             };
 
@@ -266,6 +318,10 @@ public partial class App : Application
             await _desktopBoxManager.RefreshAsync();
             await _fileDialogAccessHost.RefreshAsync();
             await _mainWindow.InitializeSystemMonitorWidgetAsync();
+            _ = CheckForUpdateAfterStartupAsync(
+                mainViewModel,
+                logger,
+                _singleInstancePipeCts?.Token ?? CancellationToken.None);
         }
         catch (Exception exception)
         {
@@ -318,6 +374,57 @@ public partial class App : Application
         {
             logger.Error(exception, $"Desktop box refresh failed during {operationName}.");
         }
+    }
+
+    private async Task CheckForUpdateAfterStartupAsync(
+        MainViewModel mainViewModel,
+        IAppLogger logger,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(8), cancellationToken);
+            if (_isPerformingShutdown || cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await mainViewModel.CheckForUpdateSilentlyAsync();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            logger.Error(exception, "Silent update check failed after startup.");
+        }
+    }
+
+    private void RegisterGlobalExceptionHandlers(IAppLogger logger)
+    {
+        DispatcherUnhandledException += (_, args) =>
+        {
+            logger.Error(args.Exception, "Unhandled dispatcher exception.");
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception)
+            {
+                logger.Error(exception, "Unhandled AppDomain exception.");
+            }
+            else
+            {
+                logger.Error(new InvalidOperationException("Unknown unhandled exception object."),
+                    "Unhandled AppDomain exception: " + args.ExceptionObject);
+            }
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            logger.Error(args.Exception, "Unobserved task exception.");
+            args.SetObserved();
+        };
     }
 
     private void StartSingleInstanceServer(IAppLogger logger)
@@ -544,7 +651,17 @@ public partial class App : Application
         _taskbarIcon = null;
         _paperTodoHost?.Dispose();
         _paperTodoHost = null;
-        _desktopBoxManager?.CloseAllAsync().GetAwaiter().GetResult();
+        try
+        {
+            if (_desktopBoxManager is not null)
+            {
+                await _desktopBoxManager.CloseAllAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error(ex, "Failed to close desktop boxes cleanly before shutdown.");
+        }
 
         if (_mainWindow is not null)
         {

@@ -375,10 +375,18 @@ internal sealed class DeepCapsuleContextMenuSession
         {
             var hook = Marshal.PtrToStructure<MouseHookStruct>(lParam);
             var screenPoint = new Point(hook.Point.X, hook.Point.Y);
-            if (!IsPointInsideContextSurface(screenPoint))
-            {
-                RequestClose();
-            }
+            // Never touch WPF visuals or close menus synchronously inside WH_MOUSE_LL;
+            // post the hit-test and close request so CallNextHookEx returns immediately.
+            _ = _dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    if (_activeMenu?.IsOpen == true
+                        && !IsPointInsideContextSurface(screenPoint))
+                    {
+                        RequestClose();
+                    }
+                }),
+                DispatcherPriority.Input);
         }
 
         return CallNextHookEx(_mouseHook, nCode, wParam, lParam);

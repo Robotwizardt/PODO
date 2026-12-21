@@ -95,14 +95,6 @@ internal partial class AppDialogWindow : Window
     {
         Loaded -= OnLoaded;
         AppThemeManager.ApplyToWindow(this, WindowBackdropKind.Transient);
-
-        // A dialog without an owner still needs to sit above the main window.
-        if (Owner is null && Application.Current?.MainWindow is { IsLoaded: true } mainWindow
-            && !ReferenceEquals(mainWindow, this))
-        {
-            Owner = mainWindow;
-        }
-
         AffirmativeButton.Focus();
     }
 

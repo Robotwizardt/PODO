@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Threading;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -62,6 +63,12 @@ public sealed class MainViewModel : ObservableObject
     private bool _areDesktopIconsHidden;
     private string _updateStatusText = string.Empty;
     private bool _isCheckingUpdate;
+    private bool _isDownloadingUpdate;
+    private int _updateDownloadProgress;
+    private bool _hasAvailableUpdate;
+    private string _availableUpdateVersionText = string.Empty;
+    private UpdateCheckResult? _availableUpdate;
+    private CancellationTokenSource? _updateDownloadCts;
     private string? _pendingUpdateSha256;
     private double _iconDpiScaleX = 1;
     private double _iconDpiScaleY = 1;
@@ -177,7 +184,9 @@ public sealed class MainViewModel : ObservableObject
         SelectInstrumentMonitorSkinCommand = new AsyncRelayCommand(() => SelectSystemMonitorSkinAsync(SystemMonitorSkin.Instrument));
         SelectWaveHudMonitorSkinCommand = new AsyncRelayCommand(() => SelectSystemMonitorSkinAsync(SystemMonitorSkin.WaveHud));
         ToggleDesktopIconsCommand = new AsyncRelayCommand(ToggleDesktopIconsAsync);
-        CheckForUpdateCommand = new AsyncRelayCommand(CheckForUpdateAsync);
+        CheckForUpdateCommand = new AsyncRelayCommand(CheckForUpdateAsync, () => CanCheckForUpdate);
+        InstallAvailableUpdateCommand = new AsyncRelayCommand(InstallAvailableUpdateAsync);
+        CancelUpdateDownloadCommand = new RelayCommand(CancelUpdateDownload);
         ShowDashboardCommand = new RelayCommand(() =>
         {
             IsWeeklyPlanPage = false;
@@ -311,6 +320,10 @@ public sealed class MainViewModel : ObservableObject
     public IAsyncRelayCommand ToggleDesktopIconsCommand { get; }
 
     public IAsyncRelayCommand CheckForUpdateCommand { get; }
+
+    public IAsyncRelayCommand InstallAvailableUpdateCommand { get; }
+
+    public IRelayCommand CancelUpdateDownloadCommand { get; }
 
     public IRelayCommand ShowDashboardCommand { get; }
 
@@ -611,8 +624,48 @@ public sealed class MainViewModel : ObservableObject
     public bool IsCheckingUpdate
     {
         get => _isCheckingUpdate;
-        private set => SetProperty(ref _isCheckingUpdate, value);
+        private set
+        {
+            if (SetProperty(ref _isCheckingUpdate, value))
+            {
+                OnPropertyChanged(nameof(CanCheckForUpdate));
+                CheckForUpdateCommand?.NotifyCanExecuteChanged();
+            }
+        }
     }
+
+    public bool IsDownloadingUpdate
+    {
+        get => _isDownloadingUpdate;
+        private set
+        {
+            if (SetProperty(ref _isDownloadingUpdate, value))
+            {
+                OnPropertyChanged(nameof(CanCheckForUpdate));
+                CheckForUpdateCommand?.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public int UpdateDownloadProgress
+    {
+        get => _updateDownloadProgress;
+        private set => SetProperty(ref _updateDownloadProgress, value);
+    }
+
+    public bool HasAvailableUpdate
+    {
+        get => _hasAvailableUpdate;
+        private set => SetProperty(ref _hasAvailableUpdate, value);
+    }
+
+    public string AvailableUpdateVersionText
+    {
+        get => _availableUpdateVersionText;
+        private set => SetProperty(ref _availableUpdateVersionText, value);
+    }
+
+    public bool CanCheckForUpdate => !IsCheckingUpdate && !IsDownloadingUpdate;
 
     public string CurrentVersionText
     {
@@ -1872,13 +1925,42 @@ public sealed class MainViewModel : ObservableObject
         AppThemeManager.SetCrystalBoxTransparency(enabled);
     }
 
-    private async Task CheckForUpdateAsync()
+    public async Task CheckForUpdateSilentlyAsync()
     {
-        if (IsCheckingUpdate)
+        if (IsCheckingUpdate || IsDownloadingUpdate)
         {
             return;
         }
 
+        try
+        {
+            var result = await _updateService.CheckForUpdateAsync(GetCurrentVersion());
+            if (!result.HasUpdate || !string.IsNullOrWhiteSpace(result.ErrorMessage))
+            {
+                return;
+            }
+
+            var versionText = FormatVersion(result.LatestVersion);
+            _availableUpdate = result;
+            _pendingUpdateSha256 = result.ExpectedSha256;
+            AvailableUpdateVersionText = versionText;
+            HasAvailableUpdate = true;
+            UpdateStatusText = $"发现新版本 {versionText}";
+        }
+        catch (Exception exception)
+        {
+            _logger.Info($"Silent update check failed: {exception.Message}");
+        }
+    }
+
+    private async Task CheckForUpdateAsync()
+    {
+        if (IsCheckingUpdate || IsDownloadingUpdate)
+        {
+            return;
+        }
+
+        UpdateCheckResult? foundUpdate = null;
         try
         {
             IsCheckingUpdate = true;
@@ -1887,19 +1969,31 @@ public sealed class MainViewModel : ObservableObject
             var currentVersion = GetCurrentVersion();
             var result = await _updateService.CheckForUpdateAsync(currentVersion);
 
+            if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+            {
+                UpdateStatusText = result.ErrorMessage;
+                StatusText = result.ErrorMessage;
+                return;
+            }
+
             if (!result.HasUpdate)
             {
+                _availableUpdate = null;
+                HasAvailableUpdate = false;
+                AvailableUpdateVersionText = string.Empty;
                 UpdateStatusText = $"已是最新版本 v{currentVersion.Major}.{currentVersion.Minor}.{currentVersion.Build}";
                 StatusText = UpdateStatusText;
                 return;
             }
 
-            var versionText = $"v{result.LatestVersion.Major}.{result.LatestVersion.Minor}.{result.LatestVersion.Build}";
+            var versionText = FormatVersion(result.LatestVersion);
+            _availableUpdate = result;
+            HasAvailableUpdate = true;
+            AvailableUpdateVersionText = versionText;
             UpdateStatusText = $"发现新版本 {versionText}";
             StatusText = UpdateStatusText;
             _pendingUpdateSha256 = result.ExpectedSha256;
-
-            UpdateRequested?.Invoke(this, result);
+            foundUpdate = result;
         }
         catch (Exception exception)
         {
@@ -1911,36 +2005,97 @@ public sealed class MainViewModel : ObservableObject
         {
             IsCheckingUpdate = false;
         }
+
+        if (foundUpdate is not null)
+        {
+            UpdateRequested?.Invoke(this, foundUpdate);
+        }
     }
 
-    public async Task ExecuteUpdateAsync(string downloadUrl)
+    public async Task ExecuteUpdateAsync(UpdateCheckResult result)
     {
+        if (IsDownloadingUpdate)
+        {
+            return;
+        }
+
+        if (!result.CanSelfUpdate)
+        {
+            UpdateStatusText = "当前版本不支持自动更新，请前往发布页面下载";
+            StatusText = UpdateStatusText;
+            OpenReleasePage(result.ReleasePageUrl);
+            return;
+        }
+
+        var appExecutablePath = Environment.ProcessPath;
+        var appDirectory = string.IsNullOrWhiteSpace(appExecutablePath)
+            ? null
+            : Path.GetDirectoryName(Path.GetFullPath(appExecutablePath));
+        if (string.IsNullOrWhiteSpace(appDirectory) || !UpdateService.CanWriteToDirectory(appDirectory))
+        {
+            UpdateStatusText = "安装目录不可写，请前往发布页面手动下载更新";
+            StatusText = UpdateStatusText;
+            OpenReleasePage(result.ReleasePageUrl);
+            return;
+        }
+
+        await ExecuteUpdateCoreAsync(result.DownloadUrl, result.ExpectedSha256 ?? _pendingUpdateSha256);
+    }
+
+    public Task ExecuteUpdateAsync(string downloadUrl)
+    {
+        return ExecuteUpdateCoreAsync(downloadUrl, _pendingUpdateSha256);
+    }
+
+    private async Task ExecuteUpdateCoreAsync(string downloadUrl, string? expectedSha256)
+    {
+        if (IsDownloadingUpdate)
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _updateDownloadCts = cts;
         try
         {
-            IsCheckingUpdate = true;
+            IsDownloadingUpdate = true;
+            UpdateDownloadProgress = 0;
             UpdateStatusText = "正在下载更新...";
 
             var progress = new Progress<int>(percent =>
             {
+                UpdateDownloadProgress = percent;
                 UpdateStatusText = $"正在下载更新... {percent}%";
             });
 
             var success = await _updateService.DownloadAndApplyUpdateAsync(
                 downloadUrl,
                 progress,
-                _pendingUpdateSha256);
+                expectedSha256,
+                cts.Token);
 
             if (success)
             {
+                UpdateDownloadProgress = 100;
                 UpdateStatusText = "更新下载完成，正在重启...";
                 StatusText = UpdateStatusText;
                 UpdateConfirmed?.Invoke(this, EventArgs.Empty);
+            }
+            else if (cts.IsCancellationRequested)
+            {
+                UpdateStatusText = "已取消更新";
+                StatusText = UpdateStatusText;
             }
             else
             {
                 UpdateStatusText = "下载更新失败";
                 StatusText = UpdateStatusText;
             }
+        }
+        catch (OperationCanceledException)
+        {
+            UpdateStatusText = "已取消更新";
+            StatusText = UpdateStatusText;
         }
         catch (Exception exception)
         {
@@ -1950,8 +2105,61 @@ public sealed class MainViewModel : ObservableObject
         }
         finally
         {
-            IsCheckingUpdate = false;
+            IsDownloadingUpdate = false;
+            if (ReferenceEquals(_updateDownloadCts, cts))
+            {
+                _updateDownloadCts = null;
+            }
+            cts.Dispose();
         }
+    }
+
+    private async Task InstallAvailableUpdateAsync()
+    {
+        var available = _availableUpdate;
+        if (available is null || IsDownloadingUpdate)
+        {
+            return;
+        }
+
+        await ExecuteUpdateAsync(available);
+    }
+
+    private void CancelUpdateDownload()
+    {
+        try
+        {
+            _updateDownloadCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void OpenReleasePage(string? releaseUrl)
+    {
+        var url = string.IsNullOrWhiteSpace(releaseUrl)
+            ? "https://github.com/Robotwizardt/PODO/releases/latest"
+            : releaseUrl;
+        try
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Failed to open release page.");
+        }
+    }
+
+    private static string FormatVersion(Version version)
+    {
+        return $"v{version.Major}.{version.Minor}.{version.Build}";
     }
 
     public event EventHandler<UpdateCheckResult>? UpdateRequested;

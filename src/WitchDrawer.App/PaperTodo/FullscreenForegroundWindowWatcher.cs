@@ -14,6 +14,7 @@ internal sealed class FullscreenForegroundWindowWatcher : IDisposable
     private const uint EventObjectShow = 0x8002;
     private const uint EventObjectLocationChange = 0x800B;
     private const uint WineventOutOfContext = 0x0000;
+    private const uint WineventSkipOwnProcess = 0x0002;
     private const uint GaRoot = 2;
     private const int ObjidWindow = 0;
     private const int ChildidSelf = 0;
@@ -36,7 +37,7 @@ internal sealed class FullscreenForegroundWindowWatcher : IDisposable
             _callback,
             0,
             0,
-            WineventOutOfContext);
+            WineventOutOfContext | WineventSkipOwnProcess);
         _showCreateHook = SetWinEventHook(
             EventObjectCreate,
             EventObjectShow,
@@ -44,7 +45,7 @@ internal sealed class FullscreenForegroundWindowWatcher : IDisposable
             _callback,
             0,
             0,
-            WineventOutOfContext);
+            WineventOutOfContext | WineventSkipOwnProcess);
         _locationHook = SetWinEventHook(
             EventObjectLocationChange,
             EventObjectLocationChange,
@@ -52,7 +53,7 @@ internal sealed class FullscreenForegroundWindowWatcher : IDisposable
             _callback,
             0,
             0,
-            WineventOutOfContext);
+            WineventOutOfContext | WineventSkipOwnProcess);
     }
 
     private void HandleWinEvent(

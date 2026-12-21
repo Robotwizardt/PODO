@@ -718,6 +718,12 @@
                                                    FontSize="{DynamicResource CaptionFontSize}"
                                                    FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
                                                    VerticalAlignment="Center" />
+                                        <Ellipse Width="6"
+                                                 Height="6"
+                                                 Margin="5,0,0,0"
+                                                 Fill="{DynamicResource AccentBrush}"
+                                                 VerticalAlignment="Center"
+                                                 Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     </StackPanel>
                                 </Button>
 
@@ -2332,15 +2338,76 @@
                                                            FontSize="11.5"
                                                            Foreground="{DynamicResource AccentBrush}"
                                                            Visibility="{Binding UpdateStatusText, Converter={StaticResource NonEmptyToVisibilityConverter}}" />
+                                                <ProgressBar Height="4"
+                                                             Margin="0,6,12,0"
+                                                             Minimum="0"
+                                                             Maximum="100"
+                                                             Value="{Binding UpdateDownloadProgress, Mode=OneWay}"
+                                                             Foreground="{DynamicResource AccentBrush}"
+                                                             Background="{DynamicResource BorderBrushSoft}"
+                                                             BorderThickness="0"
+                                                             Visibility="{Binding IsDownloadingUpdate, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                             </StackPanel>
-                                            <Button Grid.Column="1"
-                                                    Content="检查更新"
-                                                    Command="{Binding CheckForUpdateCommand}"
-                                                    Style="{StaticResource PrimaryButtonStyle}"
-                                                    Height="28"
-                                                    MinHeight="28"
-                                                    Padding="12,0"
-                                                    VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Content="取消"
+                                                        Command="{Binding CancelUpdateDownloadCommand}"
+                                                        Style="{StaticResource GhostButtonStyle}"
+                                                        Height="28"
+                                                        MinHeight="28"
+                                                        Padding="12,0"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{Binding IsDownloadingUpdate, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <StackPanel.Style>
+                                                        <Style TargetType="StackPanel">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasAvailableUpdate}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsDownloadingUpdate}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </StackPanel.Style>
+                                                    <Button Content="立即更新"
+                                                            Command="{Binding InstallAvailableUpdateCommand}"
+                                                            Style="{StaticResource PrimaryButtonStyle}"
+                                                            Height="28"
+                                                            MinHeight="28"
+                                                            Padding="12,0"
+                                                            VerticalAlignment="Center" />
+                                                    <Button Content="重新检查"
+                                                            Command="{Binding CheckForUpdateCommand}"
+                                                            Style="{StaticResource GhostButtonStyle}"
+                                                            Height="28"
+                                                            MinHeight="28"
+                                                            Margin="8,0,0,0"
+                                                            Padding="12,0"
+                                                            VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <Button Content="检查更新"
+                                                        Command="{Binding CheckForUpdateCommand}"
+                                                        Height="28"
+                                                        MinHeight="28"
+                                                        Padding="12,0"
+                                                        VerticalAlignment="Center">
+                                                    <Button.Style>
+                                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasAvailableUpdate}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsDownloadingUpdate}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </StackPanel>
                                         </Grid>
                                     </StackPanel>
                                 </Border>

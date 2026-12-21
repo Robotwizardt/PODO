@@ -24,13 +24,16 @@ public sealed class FileDialogWindowMonitor : IDisposable
     private const uint EventObjectShow = 0x8002;
     private const uint EventObjectLocationChange = 0x800B;
     private const uint WinEventOutOfContext = 0;
+    private const uint WinEventSkipOwnProcess = 0x0002;
     private const uint GaRoot = 2;
     private const int ObjectIdWindow = 0;
+    private const int ChildIdSelf = 0;
 
     private readonly WinEventCallback _callback;
     private nint _foregroundHook;
     private nint _minimizeHook;
-    private nint _objectHook;
+    private nint _objectShowDestroyHook;
+    private nint _objectLocationHook;
     private nint _trackedDialog;
     private bool _disposed;
 
@@ -39,7 +42,8 @@ public sealed class FileDialogWindowMonitor : IDisposable
         _callback = OnWinEvent;
         _foregroundHook = Hook(EventSystemForeground, EventSystemForeground);
         _minimizeHook = Hook(EventSystemMinimizeStart, EventSystemMinimizeEnd);
-        _objectHook = Hook(EventObjectDestroy, EventObjectLocationChange);
+        _objectShowDestroyHook = Hook(EventObjectDestroy, EventObjectShow);
+        _objectLocationHook = Hook(EventObjectLocationChange, EventObjectLocationChange);
         EvaluateForeground();
     }
 
@@ -74,7 +78,8 @@ public sealed class FileDialogWindowMonitor : IDisposable
         _disposed = true;
         Unhook(ref _foregroundHook);
         Unhook(ref _minimizeHook);
-        Unhook(ref _objectHook);
+        Unhook(ref _objectShowDestroyHook);
+        Unhook(ref _objectLocationHook);
         GC.SuppressFinalize(this);
     }
 
@@ -87,7 +92,7 @@ public sealed class FileDialogWindowMonitor : IDisposable
             _callback,
             0,
             0,
-            WinEventOutOfContext);
+            WinEventOutOfContext | WinEventSkipOwnProcess);
     }
 
     private void OnWinEvent(
@@ -110,6 +115,19 @@ public sealed class FileDialogWindowMonitor : IDisposable
             {
                 EvaluateForeground();
                 return;
+            }
+
+            if (eventType is EventObjectShow or EventObjectLocationChange)
+            {
+                if (objectId != ObjectIdWindow || childId != ChildIdSelf)
+                {
+                    return;
+                }
+
+                if (eventType == EventObjectLocationChange && _trackedDialog == nint.Zero)
+                {
+                    return;
+                }
             }
 
             if (eventType is not EventSystemMinimizeStart

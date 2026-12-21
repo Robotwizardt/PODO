@@ -178,6 +178,80 @@ public sealed class UpdateServiceTests
         }
     }
 
+    [Theory]
+    [InlineData(0, 100, 0)]
+    [InlineData(-10, 100, 0)]
+    [InlineData(50, 0, 0)]
+    [InlineData(1, 3, 33)]
+    [InlineData(50, 100, 50)]
+    [InlineData(99, 100, 99)]
+    [InlineData(100, 100, 100)]
+    [InlineData(150, 100, 100)]
+    public void CalculateProgressPercent_ClampsAndRoundsDown(long bytesRead, long totalBytes, int expected)
+    {
+        Assert.Equal(expected, UpdateService.CalculateProgressPercent(bytesRead, totalBytes));
+    }
+
+    [Fact]
+    public void BuildUpdaterScript_UsesUtf8AndGracefulProcessWait()
+    {
+        var script = UpdateService.BuildUpdaterScript();
+
+        Assert.Contains("chcp 65001 >nul", script, StringComparison.Ordinal);
+        Assert.Contains("WITCHDRAWER_WAIT_PID", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "tasklist /fi \"PID eq %WITCHDRAWER_WAIT_PID%\"",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "taskkill /pid %WITCHDRAWER_WAIT_PID% /f",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "taskkill /im \"%WITCHDRAWER_EXE_NAME%\" /f",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains("timeout /t 1 /nobreak >nul", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CreateUpdaterStartInfo_WritesWaitProcessIdWhenProvided()
+    {
+        var startInfo = UpdateService.CreateUpdaterStartInfo(
+            @"C:\Temp\update\updater.bat",
+            @"C:\Temp\update",
+            @"C:\Temp\update\payload",
+            @"C:\Temp\app",
+            @"C:\Temp\app\PODO.exe",
+            "PODO.exe",
+            @"C:\Temp\update\updater.log",
+            waitProcessId: 4321);
+
+        Assert.Equal("4321", startInfo.Environment["WITCHDRAWER_WAIT_PID"]);
+    }
+
+    [Fact]
+    public void CanWriteToDirectory_ReturnsTrueForWritableTempDirectory()
+    {
+        var tempDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "PODO Write Probe Tests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+
+        try
+        {
+            Assert.True(UpdateService.CanWriteToDirectory(tempDirectory));
+            Assert.False(UpdateService.CanWriteToDirectory(Path.Combine(tempDirectory, "missing")));
+            Assert.False(UpdateService.CanWriteToDirectory(string.Empty));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(tempDirectory));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     private static async Task WaitForConditionAsync(Func<bool> condition, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
